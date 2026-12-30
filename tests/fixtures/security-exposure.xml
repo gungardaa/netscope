@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<nmaprun scanner="nmap" start="1710000000">
+  <host>
+    <status state="up"/>
+    <address addr="192.0.2.10" addrtype="ipv4"/>
+    <ports>
+      <extraports state="filtered" count="998"/>
+      <port protocol="tcp" portid="443">
+        <state state="open"/>
+        <service name="https" product="private-banner"/>
+        <script id="fixture" output="private-script-data"/>
+      </port>
+      <port protocol="udp" portid="53">
+        <state state="filtered"/>
+        <service name="domain"/>
+      </port>
+    </ports>
+  </host>
+</nmaprun>
+

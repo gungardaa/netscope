@@ -1,0 +1,96 @@
+export const securityLocalEntries = [
+  [
+    "S01",
+    "security-headers",
+    "Security Headers",
+    "Review pasted HTTP response policies for common defensive controls.",
+    ["HSTS", "CSP", "response headers"],
+  ],
+  [
+    "S02",
+    "cookie-flag-inspector",
+    "Cookie Flag Inspector",
+    "Review Set-Cookie attributes with cookie names and values withheld.",
+    ["SameSite", "HttpOnly", "Secure"],
+  ],
+  [
+    "S04",
+    "certificate-expiry",
+    "Certificate Expiry",
+    "Inspect an imported PEM certificate’s validity dates and fingerprint.",
+    ["X.509", "PEM", "expiry"],
+  ],
+  [
+    "S09",
+    "waf-cdn-indicators",
+    "WAF and CDN Indicators",
+    "Find known WAF and CDN clues in pasted response headers.",
+    ["content delivery", "firewall"],
+  ],
+  [
+    "S10",
+    "web-technology-indicators",
+    "Web Technology Indicators",
+    "Review server and framework clues from pasted response headers.",
+    ["framework", "web server"],
+  ],
+  [
+    "S11",
+    "url-safety-inspector",
+    "URL Safety Inspector",
+    "Inspect the structure of a URL without opening it.",
+    ["Punycode", "IDN", "URL credentials"],
+  ],
+  [
+    "S12",
+    "configuration-review",
+    "Configuration Review",
+    "Check Docker Compose, Kubernetes, and IAM documents for selected settings.",
+    ["YAML", "container privileges"],
+  ],
+  [
+    "S17",
+    "exposure-report-import",
+    "Exposure Report Import",
+    "Summarize service states in an authorized Nmap XML report.",
+    ["Nmap XML", "service inventory"],
+  ],
+] as const;
+
+export const securityProviderEntries = [
+  [
+    "S06",
+    "dns-security-hygiene",
+    "DNS Security and Hygiene",
+    "Check published DS, DNSKEY, CAA, and nameserver records.",
+    ["DNSSEC", "CAA"],
+  ],
+  [
+    "S07",
+    "email-security-records",
+    "Email Security Records",
+    "Check mail routing and published policies for a domain.",
+    ["MX", "SPF", "DKIM", "DMARC", "MTA-STS", "TLS-RPT"],
+  ],
+  [
+    "S13",
+    "package-advisory-check",
+    "Package Advisory Check",
+    "Find OSV advisory matches for one exact package version.",
+    ["OSV", "package-lock.json"],
+  ],
+  [
+    "S14",
+    "cve-lookup",
+    "CVE Lookup",
+    "Look up one exact CVE record in the NIST National Vulnerability Database.",
+    ["NVD", "CVSS"],
+  ],
+  [
+    "S15",
+    "kev-epss-lookup",
+    "KEV and EPSS Lookup",
+    "Check CISA catalog membership and the dated FIRST EPSS score.",
+    ["CISA", "exploitation probability"],
+  ],
+] as const;
