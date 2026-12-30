@@ -16,13 +16,15 @@ Use search or category navigation to open an available tool. The local catalog i
 - **Network diagnostics**. Host Information, DNS Response Test, Connection Diagnostics, and Traceroute Visualizer. Traceroute Visualizer imports Windows and Unix reports in the browser.
 - **Defensive security tools**. Security Headers, Cookie Flag Inspector, Certificate Expiry, WAF and CDN Indicators, Web Technology Indicators, URL Safety Inspector, Configuration Review, and Exposure Report Import. These tools process pasted data and imports in the browser.
 - **Public security lookups in the local build**. DNS Security and Hygiene, Email Security Records, Package Advisory Check, CVE Lookup, and KEV and EPSS Lookup. Package Advisory Check shares only one selected package’s coordinates with OSV.
+- **Packet, file, and log analysis**. PCAP Analyzer, Packet Frame Decoder, Hex Viewer, Entropy Inspector, X.509 Certificate Decoder, File Inspector, String and IOC Extractor, Log Analyzer, Regex Tester, Data Pipeline, and HAR Analyzer. Imported files stay in the browser, and analysis can be canceled.
 
 MAC Address Utility formats addresses and identifies their address bits. JWT Decoder shows unverified claims. Hash Generator supports SHA-256, SHA-384, and SHA-512 for text and files up to 16 MiB.
+
+PCAP Analyzer reads PCAP and PCAPNG files up to 16 MiB. Packet analysis covers supported network headers and complete DNS messages. HAR Analyzer summarizes requests by origin and withholds URL credentials, paths, query data, headers, and payloads.
 
 ## Planned tool categories
 
 - Routing and additional domain tools
-- Packet, file, and log analysis
 
 The final tool list will reflect working and tested features. Some network operations depend on the capabilities of the hosting environment and external data sources.
 

@@ -528,6 +528,12 @@ dialog::backdrop {
   min-width: 28rem;
   text-align: left;
 }
+.compact-table .result-table table {
+  min-width: 0;
+}
+.compact-table .result-table th {
+  overflow-wrap: anywhere;
+}
 .result-table th,
 .result-table td {
   border-bottom: 1px solid var(--border);

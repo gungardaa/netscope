@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mixedLog, packetNgFixture, protectedHar } from "../fixtures/analysis";
 
 function monitorProcessingRequests(page: Page) {
   const unexpected: string[] = [];
@@ -14,7 +15,14 @@ function monitorProcessingRequests(page: Page) {
           ? /^[\w-]+$/.test(value)
           : key === "category" &&
             url.pathname === "/" &&
-            ["dns", "network", "ip", "utilities", "security"].includes(value),
+            [
+              "dns",
+              "network",
+              "ip",
+              "utilities",
+              "security",
+              "analysis",
+            ].includes(value),
       );
     const localAsset =
       !url.search &&
@@ -31,6 +39,244 @@ function monitorProcessingRequests(page: Page) {
   });
   return unexpected;
 }
+
+test("imports PCAP and PCAPNG and displays the capture timeline without network processing", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({
+    width: info.project.name === "mobile" ? 375 : 1440,
+    height: 850,
+  });
+  await page.goto("/tools/pcap-analyzer");
+  const requests = monitorProcessingRequests(page);
+  await page.getByLabel("Use the built-in sample").check();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(
+    page.getByText("Built-in synthetic capture", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Top conversations" }),
+  ).toContainText("ICMP");
+  await expect(
+    page.getByRole("region", { name: "Packet timeline" }),
+  ).toBeVisible();
+  await page.getByLabel("PCAP or PCAPNG file").setInputFiles({
+    name: "synthetic.pcapng",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(packetNgFixture()),
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByText("PCAPNG", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Protocol distribution" }),
+  ).toContainText("UDP/53");
+  await expect(
+    page.getByRole("region", { name: "Packet timeline" }),
+  ).toContainText("1970-01-01T00:00:03.500Z");
+  const conversations = page.getByRole("region", { name: "Top conversations" });
+  expect(
+    await conversations.evaluate(
+      (table) => table.scrollWidth <= table.clientWidth,
+    ),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: info.outputPath("pcap-analysis.png"),
+    fullPage: true,
+  });
+  expect(requests).toEqual([]);
+});
+
+test("inspects frame headers, hex values, entropy, file signatures, and certificates in a worker", async ({
+  page,
+}) => {
+  async function open(slug: string) {
+    await page.goto("/tools/" + slug);
+    return monitorProcessingRequests(page);
+  }
+  const run = () =>
+    page.getByRole("button", { name: "Run", exact: true }).click();
+  let requests = await open("packet-frame-decoder");
+  await run();
+  await expect(
+    page.getByRole("region", { name: "IPv4", exact: true }),
+  ).toContainText("192.0.2.1");
+  await expect(
+    page.getByRole("region", { name: "ICMP", exact: true }),
+  ).toContainText("Identifier");
+  expect(requests).toEqual([]);
+
+  requests = await open("hex-viewer");
+  await page.getByLabel("Hexadecimal bytes").fill("01 02 41 42");
+  await run();
+  await expect(
+    page.getByRole("region", { name: "Integers at selected offset" }),
+  ).toContainText("258");
+  expect(requests).toEqual([]);
+
+  requests = await open("entropy-inspector");
+  await page.getByLabel("Text to measure").fill("AAAA");
+  await run();
+  await expect(
+    page.getByText("0.000 bits per byte", { exact: true }),
+  ).toBeVisible();
+  expect(requests).toEqual([]);
+
+  requests = await open("file-inspector");
+  await page.getByLabel("File to inspect").setInputFiles({
+    name: "fixture.bin",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("89504e470d0a1a0a", "hex"),
+  });
+  await run();
+  await expect(page.getByText("PNG image", { exact: true })).toBeVisible();
+  await expect(page.getByText("SHA-256", { exact: true })).toBeVisible();
+  expect(requests).toEqual([]);
+
+  requests = await open("x509-certificate-decoder");
+  await page
+    .getByLabel("PEM or DER certificate file")
+    .setInputFiles("tests/fixtures/analysis-certificate.der");
+  await run();
+  await expect(
+    page.getByText("CN=analysis.example", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Subject alternative names" }),
+  ).toContainText("192.0.2.1");
+  await expect(
+    page.getByRole("region", { name: "Certificate extensions" }),
+  ).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+test("processes a 16 MiB binary locally and rejects a file beyond the limit", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop",
+    "One run checks the shared file limit.",
+  );
+  await page.goto("/tools/file-inspector");
+  const requests = monitorProcessingRequests(page);
+  const file = page.getByLabel("File to inspect");
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  const limit = 16 * 1024 * 1024;
+  const select = (size: number) =>
+    file.setInputFiles({
+      name: "large-synthetic.bin",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.alloc(size),
+    });
+  await select(limit);
+  await run.click();
+  await expect(page.getByText("16,777,216 bytes", { exact: true })).toBeVisible(
+    { timeout: 15000 },
+  );
+  await select(limit + 1);
+  await run.click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Choose a file of 16 MiB or less.",
+  );
+  expect(requests).toEqual([]);
+});
+
+test("withholds secrets from HAR and log results and defangs extracted indicators", async ({
+  page,
+}) => {
+  await page.goto("/tools/har-analyzer");
+  const requests = monitorProcessingRequests(page);
+  await page.getByLabel("HAR file").setInputFiles({
+    name: "example.har",
+    mimeType: "application/json",
+    buffer: Buffer.from(protectedHar),
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const result = page.getByRole("region", { name: "Result", exact: true });
+  await expect(result).toContainText("https://example.com");
+  await expect(result).not.toContainText(
+    /secret-|private-path|private-fragment/,
+  );
+  await expect(page.getByRole("button", { name: "Download JSON" })).toHaveCount(
+    0,
+  );
+  expect(requests.splice(0)).toEqual([]);
+
+  await page.goto("/tools/log-analyzer");
+  requests.splice(0);
+  await page.getByLabel("Log text").fill(mixedLog);
+  await page.getByLabel("Example severity").selectOption("Warning");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Filtered examples" }),
+  ).toContainText("Retry connection password=[withheld]");
+  await expect(result).not.toContainText(
+    /secret-access|secret-json|secret-text/,
+  );
+  expect(requests.splice(0)).toEqual([]);
+
+  await page.goto("/tools/string-ioc-extractor");
+  requests.splice(0);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Indicators", exact: true }),
+  ).toContainText("hxxps://example[.]com");
+  expect(requests).toEqual([]);
+});
+
+test("runs regex matches and a reversible data pipeline locally", async ({
+  page,
+}) => {
+  await page.goto("/tools/regex-tester");
+  const requests = monitorProcessingRequests(page);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Matches and captures" }),
+  ).toContainText("packets=12");
+  expect(requests.splice(0)).toEqual([]);
+  await page.goto("/tools/data-pipeline");
+  requests.splice(0);
+  await page
+    .getByLabel("Step 1", { exact: true })
+    .selectOption("base64-encode");
+  await page
+    .getByLabel("Step 2", { exact: true })
+    .selectOption("base64-decode");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Transform steps" }),
+  ).toContainText("TmV0U2NvcGU=");
+  await expect(page.getByLabel("Output", { exact: true })).toHaveText(
+    "NetScope",
+  );
+  expect(requests).toEqual([]);
+});
+
+test("cancels and times out a stalled analysis worker", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      postMessage() {}
+    };
+  });
+  await page.goto("/tools/regex-tester");
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await run.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Canceled.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Test text")).toHaveValue(
+    "packets=12 dropped=2",
+  );
+  await expect(run).toBeEnabled();
+  await run.click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "The regex test timed out.",
+  );
+  await expect(run).toBeEnabled();
+});
 
 test("reviews HTTP policies and masks cookies without a network lookup", async ({
   page,

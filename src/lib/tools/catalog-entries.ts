@@ -1,4 +1,5 @@
 import type { ToolDefinition } from "./registry";
+import { analysisEntries } from "./analysis-catalog";
 import {
   securityLocalEntries,
   securityProviderEntries,
@@ -367,6 +368,11 @@ onlineTools.push({
 });
 
 export const toolRegistry: readonly ToolDefinition[] = [
+  ...localTools(
+    analysisEntries,
+    "analysis",
+    () => import("@/components/analysis-workspace"),
+  ),
   ...localTools(ipTools, "ip", () => import("@/components/ip-workspace")),
   ...localTools(
     developerTools,

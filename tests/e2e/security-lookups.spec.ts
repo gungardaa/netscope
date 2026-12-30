@@ -133,3 +133,31 @@ test("withholds unverified direct website tools from the production catalog", as
     ).status(),
   ).toBe(503);
 });
+
+test("keeps the preview session on same-origin lookups and reports platform limits", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([
+    { name: "preview_session", value: "test", url: baseURL },
+  ]);
+  const cookies: (string | undefined)[] = [];
+  await page.route("**/api/security", async (route) => {
+    cookies.push((await route.request().headerValue("cookie")) ?? undefined);
+    await route.fulfill({
+      status: 429,
+      contentType: "text/plain",
+      headers: { "Retry-After": "12" },
+      body: "Too many requests",
+    });
+  });
+  await page.goto("/tools/cve-lookup");
+  await page.getByLabel("CVE ID").fill("CVE-2024-1234");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(
+    page.getByText("NetScope is rate-limiting requests."),
+  ).toBeVisible();
+  await expect(page.getByText("Try again in 12 seconds.")).toBeVisible();
+  expect(cookies).toEqual(["preview_session=test"]);
+});

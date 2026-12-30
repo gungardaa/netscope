@@ -24,7 +24,7 @@ export function toHex(bytes: Uint8Array) {
   );
 }
 
-function fromHex(text: string) {
+export function fromHex(text: string) {
   const value = text.replace(/\s/g, "");
   if (!/^(?:[a-f0-9]{2})*$/i.test(value))
     throw new Error(

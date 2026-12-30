@@ -1,0 +1,12 @@
+# Keep internal planning documents and local environment files out of CLI uploads.
+*.md
+!/README.md
+.env*
+
+# Test inputs and generated test output are local.
+/tests
+/test-results
+/playwright
+/playwright-report
+/coverage
+*.tsbuildinfo

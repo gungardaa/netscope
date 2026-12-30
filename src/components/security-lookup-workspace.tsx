@@ -131,23 +131,44 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          credentials: "omit",
+          credentials: "same-origin",
           cache: "no-store",
           redirect: "error",
           body: JSON.stringify({ mode, ...values }),
           signal: AbortSignal.any([current.signal, AbortSignal.timeout(9000)]),
         },
       );
-      const data = (await response.json()) as SecurityResult;
+      const data = (await response.json().catch((error: unknown) => {
+        if (error instanceof SyntaxError) return null;
+        throw error;
+      })) as SecurityResult | null;
+      if (current.signal.aborted) return;
       if (
         !data ||
+        typeof data !== "object" ||
         !["success", "partial", "failed", "unavailable"].includes(
           data.status,
         ) ||
         !("data" in data || "error" in data)
-      )
+      ) {
+        if (response.status === 429) {
+          const retryAfter = response.headers.get("Retry-After") ?? "";
+          setResult({
+            status: "failed",
+            method: isWebsite ? "server" : "provider",
+            error: {
+              code: "rate_limited",
+              message: "NetScope is rate-limiting requests.",
+              retryAfterSeconds: /^\d{1,5}$/.test(retryAfter)
+                ? Math.min(86400, Number(retryAfter))
+                : undefined,
+            },
+          });
+          return;
+        }
         throw new Error("Invalid response");
-      if (!current.signal.aborted) setResult(data);
+      }
+      setResult(data);
     } catch (error) {
       if (current.signal.aborted) return;
       const timeout = error instanceof Error && error.name === "TimeoutError";

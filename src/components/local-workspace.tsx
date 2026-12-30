@@ -1,7 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { ResultPanel, ToolForm } from "./tool-controls";
 import { ResultFacts, ResultFindings, ResultTable } from "./result-data";
 import type { Finding } from "@/lib/local/security-headers";
@@ -27,6 +33,7 @@ export type LocalOutput = {
   findings?: Finding[];
   facts?: ReadonlyArray<readonly [label: string, value: string]>;
   table?: { headers: string[]; rows: string[][] };
+  tables?: { title: string; headers: string[]; rows: string[][] }[];
   text?: string;
   image?: string;
   warnings?: string[];
@@ -37,7 +44,11 @@ export type LocalOutput = {
 
 export type LocalTool = {
   fields: Field[];
-  run: (values: FormData) => LocalOutput | Promise<LocalOutput>;
+  run: (
+    values: FormData,
+    signal: AbortSignal,
+  ) => LocalOutput | Promise<LocalOutput>;
+  cancellable?: boolean;
   sensitive?: boolean;
   copyOnly?: boolean;
 };
@@ -114,12 +125,35 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [output, setOutput] = useState<LocalOutput | null>(null);
+  const active = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      const controller = active.current;
+      active.current = null;
+      controller?.abort();
+    },
+    [],
+  );
+
+  function cancel() {
+    const controller = active.current;
+    if (!controller) return;
+    active.current = null;
+    controller.abort();
+    setBusy(false);
+    setNotice("Canceled.");
+  }
 
   async function run(event: FormEvent<HTMLFormElement>) {
+    if (active.current) return;
     const form = new FormData(event.currentTarget);
+    const controller = new AbortController();
+    active.current = controller;
     setBusy(true);
     setError("");
+    setNotice("");
     setOutput(null);
     try {
       for (const field of tool.fields) {
@@ -140,22 +174,33 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
           );
         }
       }
-      setOutput(await tool.run(form));
+      const result = await tool.run(form, controller.signal);
+      controller.signal.throwIfAborted();
+      setOutput(result);
     } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : "The operation could not be completed.",
-      );
+      if (active.current === controller)
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "The operation could not be completed.",
+        );
     } finally {
-      setBusy(false);
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+      }
     }
   }
 
   return (
     <>
       <div inert={!hydrated}>
-        <ToolForm onSubmit={run} method="Runs in your browser" busy={busy}>
+        <ToolForm
+          onSubmit={run}
+          method="Runs in your browser"
+          busy={busy}
+          onCancel={tool.cancellable ? cancel : undefined}
+        >
           <fieldset disabled={busy}>
             {tool.fields.map((field) => (
               <LocalField key={field.name} field={field} />
@@ -163,6 +208,11 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
           </fieldset>
         </ToolForm>
       </div>
+      {notice && (
+        <p className="method" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <div role="alert" className="local-error">
           {error}
@@ -188,6 +238,19 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
           {output.facts && <ResultFacts items={output.facts} />}
           {output.findings && <ResultFindings items={output.findings} />}
           {output.table && <ResultTable {...output.table} />}
+          {output.tables?.map(({ title, headers, rows }) => (
+            <section
+              className={
+                headers.length === 2
+                  ? "diagnostic-detail compact-table"
+                  : "diagnostic-detail"
+              }
+              key={title}
+            >
+              <h3>{title}</h3>
+              <ResultTable label={title} headers={headers} rows={rows} />
+            </section>
+          ))}
           {output.orderedSteps && (
             <ol className="route-steps" aria-label="Imported hop sequence">
               {output.orderedSteps.map(({ label, detail }, index) => (
