@@ -58,7 +58,12 @@ async function boundedJson(message: Request | Response, limit: number) {
 
 export function verifySameOrigin(request: Request) {
   const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite === "cross-site" || fetchSite === "same-site") {
+  const origin = request.headers.get("origin");
+  if (
+    fetchSite === "cross-site" ||
+    fetchSite === "same-site" ||
+    (origin !== null && origin !== new URL(request.url).origin)
+  ) {
     throw new LookupError(403, {
       code: "not_permitted",
       message: "Run the lookup from NetScope.",

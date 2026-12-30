@@ -58,7 +58,9 @@ describe("DNS provider routes", () => {
       providerResponse(exampleAnswer, 200, "application/dns-json"),
     );
     vi.stubGlobal("fetch", fetcher);
-    const response = await dns(request("/api/dns", lookup));
+    const response = await dns(
+      request("/api/dns", lookup, { Origin: "http://localhost" }),
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(fetcher).toHaveBeenCalledWith(
@@ -210,6 +212,13 @@ describe("DNS provider routes", () => {
       (
         await dns(
           request("/api/dns", lookup, { "Sec-Fetch-Site": "cross-site" }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await dns(
+          request("/api/dns", lookup, { Origin: "https://example.org" }),
         )
       ).status,
     ).toBe(403);
