@@ -95,6 +95,7 @@ function fallback(mode: Mode, response?: Response): LookupResult {
       error: {
         code: "rate_limited",
         message: "The request limit was reached. Wait a moment and try again.",
+        retryAfterSeconds: retryAfter(response),
       },
     };
   if (response?.status === 504)
@@ -116,6 +117,13 @@ function fallback(mode: Mode, response?: Response): LookupResult {
   };
 }
 
+function retryAfter(response: Response) {
+  const seconds = response.headers.get("Retry-After") ?? "";
+  return /^\d{1,5}$/.test(seconds)
+    ? Math.min(86400, Number(seconds))
+    : undefined;
+}
+
 async function checkBrowserConnection(
   signal: AbortSignal,
 ): Promise<BrowserResult> {
@@ -124,7 +132,7 @@ async function checkBrowserConnection(
   try {
     const response = await fetch("/api/health", {
       cache: "no-store",
-      credentials: "omit",
+      credentials: "same-origin",
       redirect: "error",
       signal: AbortSignal.any([signal, deadline]),
     });
@@ -180,7 +188,11 @@ async function makeRequest(
   if (mode === "health") return checkBrowserConnection(signal);
   let response: Response;
   if (mode === "connection") {
-    response = await fetch("/api/connection", { signal, cache: "no-store" });
+    response = await fetch("/api/connection", {
+      signal,
+      cache: "no-store",
+      redirect: "error",
+    });
   } else {
     const fields = Object.fromEntries(form);
     const route =
@@ -197,16 +209,26 @@ async function makeRequest(
       body: JSON.stringify(mode === "rdap" ? fields : { ...fields, mode }),
       signal,
       cache: "no-store",
+      redirect: "error",
     });
   }
   const payload = response.headers
     .get("content-type")
     ?.includes("application/json")
-    ? ((await response.json()) as LookupResult)
+    ? ((await response.json().catch((error: unknown) => {
+        if (error instanceof SyntaxError) return null;
+        throw error;
+      })) as LookupResult | null)
     : null;
   return payload &&
     typeof payload === "object" &&
-    ("data" in payload || "error" in payload)
+    (((payload.status === "success" || payload.status === "partial") &&
+      "data" in payload &&
+      payload.data &&
+      typeof payload.data === "object") ||
+      ((payload.status === "unavailable" || payload.status === "failed") &&
+        "error" in payload &&
+        typeof payload.error?.message === "string"))
     ? payload
     : fallback(mode, response);
 }
@@ -402,6 +424,11 @@ function NetworkFields({ mode }: { mode: Mode }) {
           <label htmlFor="lookup-input">{label}</label>
           <input
             id="lookup-input"
+            aria-describedby={
+              mode === "rdap" || mode === "reverse"
+                ? "lookup-input-hint"
+                : undefined
+            }
             name={
               website
                 ? "url"
@@ -424,13 +451,13 @@ function NetworkFields({ mode }: { mode: Mode }) {
             autoCapitalize="off"
           />
           {mode === "rdap" && (
-            <p className="field-hint">
+            <p className="field-hint" id="lookup-input-hint">
               Supported .com and .net domains and IP allocations served directly
               by ARIN.
             </p>
           )}
           {mode === "reverse" && (
-            <p className="field-hint">
+            <p className="field-hint" id="lookup-input-hint">
               Public PTR data describes a reverse record. It does not identify
               every site hosted at an address.
             </p>
@@ -514,6 +541,14 @@ export default function NetworkWorkspace({ slug }: { slug: string }) {
           onSubmit={run}
           busy={busy}
           onCancel={cancel}
+          onReset={
+            mode !== "health" || result || canceled
+              ? () => {
+                  setResult(null);
+                  setCanceled(false);
+                }
+              : undefined
+          }
           method={disclosures[mode]}
           submitLabel={
             mode === "connection"
@@ -534,6 +569,22 @@ export default function NetworkWorkspace({ slug }: { slug: string }) {
       {result && (
         <ResultPanel
           result={result}
+          history={
+            result.observedAt &&
+            "data" in result &&
+            "kind" in result.data &&
+            result.data.kind === "health"
+              ? {
+                  checkedAt: result.observedAt,
+                  observation: {
+                    toolId: "N05",
+                    statusCode: result.data.statusCode,
+                    elapsedMs: result.data.elapsedMs,
+                    confirmed: result.data.confirmed,
+                  },
+                }
+              : undefined
+          }
           exportData={
             "data" in result && !("ip" in result.data) ? result.data : undefined
           }

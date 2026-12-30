@@ -2,6 +2,18 @@
 import { useEffect, useRef } from "react";
 import { SunMoon, ChevronDown } from "lucide-react";
 export const themeKey = "netscope-theme";
+const themeChange = "netscope-theme-change";
+
+export function resetThemePreference() {
+  try {
+    localStorage.removeItem(themeKey);
+    window.dispatchEvent(new Event(themeChange));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function ThemeControl() {
   const select = useRef<HTMLSelectElement>(null);
   useEffect(() => {
@@ -16,7 +28,11 @@ export function ThemeControl() {
     }
     sync();
     window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    window.addEventListener(themeChange, sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(themeChange, sync);
+    };
   }, []);
   return (
     <label className="theme">

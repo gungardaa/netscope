@@ -65,6 +65,7 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
   const [importError, setImportError] = useState("");
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [canceled, setCanceled] = useState(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -98,6 +99,7 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
   }
 
   async function run(event: FormEvent<HTMLFormElement>) {
+    if (controller.current) return;
     const form = new FormData(event.currentTarget);
     const coordinates =
       selected === "" ? undefined : packages[Number(selected)];
@@ -121,6 +123,7 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
     const current = new AbortController();
     controller.current = current;
     setBusy(true);
+    setCanceled(false);
     setResult(null);
     try {
       const response = await fetch(
@@ -189,6 +192,15 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
       }
     }
   }
+  function cancel() {
+    const current = controller.current;
+    if (!current) return;
+    controller.current = null;
+    current.abort();
+    setBusy(false);
+    setCanceled(true);
+  }
+
   const input = (
     name: string,
     label: string,
@@ -217,7 +229,19 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
           onSubmit={run}
           method={disclosure}
           busy={busy}
-          onCancel={() => controller.current?.abort()}
+          onCancel={cancel}
+          onReset={
+            importing
+              ? undefined
+              : () => {
+                  setResult(null);
+                  setCanceled(false);
+                  setPackages([]);
+                  setSelected("");
+                  setImportStatus("");
+                  setImportError("");
+                }
+          }
         >
           <fieldset disabled={busy}>
             {isDns ? (
@@ -311,6 +335,7 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
           </fieldset>
         </ToolForm>
       </div>
+      {canceled && <p role="status">Lookup canceled.</p>}
       {result && (
         <ResultPanel
           result={result}

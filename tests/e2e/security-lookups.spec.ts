@@ -121,7 +121,6 @@ test("withholds unverified direct website tools from the production catalog", as
     "https-redirect-inspector",
     "security-contact-policy",
     "tls-connection-inspector",
-    "defensive-report-builder",
   ]) {
     expect((await request.get("/tools/" + slug)).status()).toBe(404);
   }

@@ -31,8 +31,22 @@ test("theme, information pages and 404 recovery", async ({ page }) => {
   ).toBeVisible();
   await page.goto("/feedback");
   await expect(
-    page.getByText("The public issue tracker is not available yet."),
+    page.getByRole("heading", { name: "Reporting a problem" }),
   ).toBeVisible();
+  const issueTracker = page.getByRole("link", { name: "Open issue tracker" });
+  const configuredIssueTracker = process.env.NETSCOPE_ISSUE_TRACKER_URL;
+  if (configuredIssueTracker) {
+    await expect(issueTracker).toHaveAttribute(
+      "href",
+      new URL(configuredIssueTracker).href,
+    );
+  } else {
+    await expect(
+      issueTracker.or(
+        page.getByText("The public issue tracker is not available yet."),
+      ),
+    ).toBeVisible();
+  }
   await page.goto("/?category=ip");
   await expect(
     page.getByRole("heading", { name: "IP and subnet" }),
@@ -42,6 +56,38 @@ test("theme, information pages and 404 recovery", async ({ page }) => {
     page.getByRole("heading", { name: "Tools", level: 1 }),
   ).toBeVisible();
 });
+test("restores keyboard focus after closing search and mobile navigation", async ({
+  page,
+}) => {
+  await page.goto("/tools/ip-format-converter");
+  const search = page.getByRole("button", { name: "Search tools" });
+  await search.focus();
+  await search.press("Enter");
+  const palette = page.getByRole("dialog", { name: "Search tools" });
+  await expect(
+    palette.getByRole("combobox", { name: "Find a tool" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    palette.getByRole("button", { name: "Close search" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  await expect(search).toBeFocused();
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  if (await menu.isVisible()) {
+    await menu.focus();
+    await menu.press("Enter");
+    const drawer = page.getByRole("dialog", { name: "Navigation" });
+    await expect(
+      drawer.getByRole("button", { name: "Close navigation" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(menu).toBeFocused();
+  }
+});
+
 test("responsive shell stays within all specified widths", async ({
   page,
 }, info) => {

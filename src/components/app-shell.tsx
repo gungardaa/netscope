@@ -1,15 +1,17 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  AudioWaveform,
   BookOpen,
+  Folder,
   LayoutGrid,
   Menu,
   MessageSquare,
   Search,
   Shield,
+  Star,
   X,
 } from "lucide-react";
 import {
@@ -23,6 +25,7 @@ import { Palette } from "./palette";
 import { ThemeControl } from "./theme";
 
 const pages = [
+  { href: "/workspace", title: "Workspace", icon: Folder },
   { href: "/about", title: "About", icon: BookOpen },
   { href: "/privacy", title: "Privacy", icon: Shield },
   { href: "/feedback", title: "Feedback", icon: MessageSquare },
@@ -54,6 +57,15 @@ function Navigation({
           <LayoutGrid />
           All tools
         </Link>
+        <Link
+          href="/favorites"
+          prefetch={false}
+          aria-current={pathname === "/favorites" ? "page" : undefined}
+          onClick={onSelect}
+        >
+          <Star />
+          Favorites
+        </Link>
         {groups
           .filter((group) => items.some((item) => item.category === group))
           .map((group) => {
@@ -76,6 +88,7 @@ function Navigation({
           <Link
             key={href}
             href={href}
+            prefetch={href === "/workspace" ? false : undefined}
             aria-current={pathname === href ? "page" : undefined}
             onClick={onSelect}
           >
@@ -177,9 +190,14 @@ export function AppShell({
             <Menu />
           </button>
           <Link className="brand" href="/">
-            <span className="brand-mark">
-              <AudioWaveform size={19} />
-            </span>
+            <Image
+              className="brand-mark"
+              src="/icon.svg"
+              width={28}
+              height={28}
+              alt=""
+              unoptimized
+            />
             NetScope
           </Link>
         </div>

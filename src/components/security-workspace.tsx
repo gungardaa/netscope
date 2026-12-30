@@ -28,17 +28,29 @@ function localText(
 }
 
 const tools: Record<string, LocalTool> = {
-  "security-headers": localText(headers, (value) => ({
-    findings: inspectHeaders(value),
-  })),
-  "cookie-flag-inspector": localText(
-    {
-      ...headers,
-      label: "Set-Cookie headers",
-      hint: "Paste one Set-Cookie line per cookie. Results omit cookie values and names.",
-    },
-    (value) => ({ findings: inspectCookies(value) }),
-  ),
+  "security-headers": {
+    ...localText(headers, (value) => ({ findings: inspectHeaders(value) })),
+    summarize: ({ findings = [] }) => ({
+      toolId: "S01",
+      statuses: findings.map(({ status }) => status),
+    }),
+  },
+  "cookie-flag-inspector": {
+    ...localText(
+      {
+        ...headers,
+        label: "Set-Cookie headers",
+        hint: "Paste one Set-Cookie line per cookie. Results omit cookie values and names.",
+      },
+      (value) => ({ findings: inspectCookies(value) }),
+    ),
+    summarize: ({ findings = [] }) => ({
+      toolId: "S02",
+      observed: findings.filter(({ status }) => status === "Observed").length,
+      warning: findings.filter(({ status }) => status === "Warning").length,
+      uncertain: findings.filter(({ status }) => status === "Uncertain").length,
+    }),
+  },
   "waf-cdn-indicators": localText(headers, (value) => ({
     findings: inspectIndicators(value, "cdn"),
   })),
@@ -57,6 +69,16 @@ const tools: Record<string, LocalTool> = {
   ),
   "certificate-expiry": {
     sensitive: true,
+    summarize: ({ facts }) => {
+      const validity = facts?.find(([label]) => label === "Validity")?.[1];
+      if (
+        validity === "Within validity period" ||
+        validity === "Expired" ||
+        validity === "Not yet valid"
+      ) {
+        return { toolId: "S04", validity };
+      }
+    },
     fields: [
       {
         name: "pem",

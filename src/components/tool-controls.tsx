@@ -1,6 +1,9 @@
 "use client";
 import { useId, useState, type FormEventHandler, type ReactNode } from "react";
 import type { ToolResult } from "@/lib/tools/results";
+import type { HistoryMeasurement } from "@/lib/local/workspace-data";
+import { downloadText } from "@/lib/local/download";
+import { SaveToHistory } from "./save-to-history";
 export function ToolForm({
   children,
   onSubmit,
@@ -8,6 +11,7 @@ export function ToolForm({
   busy = false,
   progress,
   onCancel,
+  onReset,
   submitLabel = "Run",
 }: {
   children: ReactNode;
@@ -16,6 +20,7 @@ export function ToolForm({
   busy?: boolean;
   progress?: number;
   onCancel?: () => void;
+  onReset?: () => void;
   submitLabel?: string;
 }) {
   return (
@@ -25,6 +30,7 @@ export function ToolForm({
         e.preventDefault();
         if (!busy) onSubmit(e);
       }}
+      onReset={onReset}
     >
       {children}
       <p className="method">{method}</p>
@@ -41,6 +47,11 @@ export function ToolForm({
               </button>
             )}
           </div>
+        )}
+        {!busy && onReset && (
+          <button type="reset" className="action">
+            Reset
+          </button>
         )}
       </div>
       {busy && progress !== undefined && (
@@ -95,51 +106,46 @@ export function ResultPanel({
   children,
   exportData,
   copyText,
+  history,
 }: {
   result: ToolResult<unknown>;
   children?: ReactNode;
   exportData?: Readonly<Record<string, unknown>>;
   copyText?: string;
+  history?: HistoryMeasurement;
 }) {
   const [notice, setNotice] = useState("");
   const ok = "data" in result;
-  const exportText =
-    ok && exportData !== undefined
-      ? JSON.stringify({ ...result, data: exportData }, null, 2)
-      : undefined;
+  const heading = ok
+    ? result.status === "partial"
+      ? "Partial result"
+      : "Result"
+    : "Result unavailable";
+  const canDownload = ok && exportData !== undefined;
+  const serialize = () =>
+    JSON.stringify({ ...result, data: exportData }, null, 2);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(copyText ?? exportText ?? "");
+      await navigator.clipboard.writeText(copyText ?? serialize());
       setNotice("Copied.");
     } catch {
       setNotice("Copy failed. Select the result to copy it manually.");
     }
   }
-  function download() {
-    const url = URL.createObjectURL(
-      new Blob([exportText!], { type: "application/json" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "netscope-result.json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   return (
     <section className="result" aria-label="Result">
-      <h2>
+      <h2>{heading}</h2>
+      <div role="status" className={ok ? "sr-only" : undefined}>
         {ok
           ? result.status === "partial"
-            ? "Partial result"
-            : "Result"
-          : "Result unavailable"}
-      </h2>
-      <div role="status">
-        {ok ? children : result.error.message}
+            ? "Partial result available."
+            : "Result available."
+          : result.error.message}
         {!ok && result.error.retryAfterSeconds !== undefined && (
           <p>Try again in {result.error.retryAfterSeconds} seconds.</p>
         )}
       </div>
+      {ok && children}
       <p className="method">
         {[
           methods[result.method],
@@ -157,18 +163,30 @@ export function ResultPanel({
       {result.warnings?.map((warning, i) => (
         <p key={i}>{warning}</p>
       ))}
-      {ok && (copyText !== undefined || exportText !== undefined) && (
+      {ok && (copyText !== undefined || canDownload) && (
         <div className="result-actions">
           <button className="action" onClick={copy}>
             Copy result
           </button>
-          {exportText !== undefined && (
-            <button className="action" onClick={download}>
+          {canDownload && (
+            <button
+              className="action"
+              onClick={() =>
+                downloadText(
+                  serialize(),
+                  "application/json",
+                  "netscope-result.json",
+                )
+              }
+            >
               Download JSON
             </button>
           )}
           <span role="status">{notice}</span>
         </div>
+      )}
+      {ok && history && (
+        <SaveToHistory key={history.checkedAt} measurement={history} />
       )}
     </section>
   );

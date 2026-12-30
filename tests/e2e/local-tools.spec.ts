@@ -24,10 +24,13 @@ function monitorProcessingRequests(page: Page) {
               "analysis",
             ].includes(value),
       );
+    // The header and the browser tab share this icon. Next.js adds a cache key to the favicon URL.
+    const brandIcon =
+      url.pathname === "/icon.svg" &&
+      (!url.search || /^\?icon\.[a-z0-9]{1,13}\.svg$/.test(url.search)) &&
+      ["image", "other"].includes(request.resourceType());
     const localAsset =
-      !url.search &&
-      (url.pathname === "/favicon.ico" ||
-        url.pathname.startsWith("/_next/static/"));
+      brandIcon || (!url.search && url.pathname.startsWith("/_next/static/"));
     if (
       url.origin !== "http://127.0.0.1:3100" ||
       request.method() !== "GET" ||
@@ -74,6 +77,9 @@ test("imports PCAP and PCAPNG and displays the capture timeline without network 
     page.getByRole("region", { name: "Packet timeline" }),
   ).toContainText("1970-01-01T00:00:03.500Z");
   const conversations = page.getByRole("region", { name: "Top conversations" });
+  await expect(
+    conversations.getByRole("columnheader", { name: "Packets", exact: true }),
+  ).toHaveCSS("overflow-wrap", "normal");
   expect(
     await conversations.evaluate(
       (table) => table.scrollWidth <= table.clientWidth,
@@ -519,3 +525,165 @@ test("runs text diff in a worker and previews a local PNG QR code", async ({
   expect((await download).suggestedFilename()).toBe("netscope-qr.png");
   expect(requests).toEqual([]);
 });
+
+type LocalCase = {
+  slug: string;
+  field: string;
+  valid: string;
+  invalid: string;
+  expected: string | RegExp;
+  select?: readonly [label: string, value: string];
+};
+
+const remainingLocalCases: LocalCase[] = [
+  {
+    slug: "vlsm-calculator",
+    field: "Subnet requirements",
+    valid: "Office, 60\nLab, 24",
+    invalid: "Office, -60",
+    expected: "192.0.2.64/27",
+  },
+  {
+    slug: "wildcard-mask-converter",
+    field: "IPv4 mask or CIDR",
+    valid: "255.255.255.224",
+    invalid: "255.1.0.0",
+    expected: "0.0.0.31",
+  },
+  {
+    slug: "ip-format-converter",
+    field: "IP address",
+    valid: "2001:0DB8::0042",
+    invalid: "2001::gg",
+    expected: "2001:db8::42",
+  },
+  {
+    slug: "cidr-aggregator",
+    field: "CIDR blocks",
+    valid: "192.0.2.0/26\n192.0.2.64/26",
+    invalid: "192.0.2.0/33",
+    expected: "192.0.2.0/25",
+  },
+  {
+    slug: "ip-range-to-cidr",
+    field: "Start address",
+    valid: "192.0.2.5",
+    invalid: "192.0.2.15",
+    expected: "192.0.2.8/30",
+  },
+  {
+    slug: "cidr-overlap-containment",
+    field: "CIDR blocks",
+    valid: "192.0.2.0/24\n192.0.2.64/26",
+    invalid: "192.0.2.0/24",
+    expected: /contains/i,
+  },
+  {
+    slug: "ip-address-classification",
+    field: "IP address",
+    valid: "100.64.0.1",
+    invalid: "100.64.0.256",
+    expected: "Shared Address Space",
+  },
+  {
+    slug: "mac-address-utility",
+    field: "MAC address",
+    valid: "0211.2233.4455",
+    invalid: "0211.2233.445g",
+    expected: "02:11:22:33:44:55",
+  },
+  {
+    slug: "password-strength-guide",
+    field: "Password",
+    valid: "password123",
+    invalid: "",
+    expected: "This resembles a commonly used password.",
+  },
+  {
+    slug: "encode-decode",
+    field: "Input",
+    valid: "aGVsbG8=",
+    invalid: "$$",
+    select: ["Operation", "decode"],
+    expected: "hello",
+  },
+  {
+    slug: "json-formatter-validator",
+    field: "JSON",
+    valid: '{"active":true}',
+    invalid: '{"active":',
+    expected: '"active": true',
+  },
+  {
+    slug: "timestamp-converter",
+    field: "Timestamp",
+    valid: "1700000000",
+    invalid: "not-a-time",
+    expected: "2023-11-14T22:13:20.000Z",
+  },
+  {
+    slug: "uuid-generator-inspector",
+    field: "UUID to inspect",
+    valid: "9e197431-cd35-4778-800c-3ec496519261",
+    invalid: "not-a-uuid",
+    select: ["Operation", "inspect"],
+    expected: "RFC 9562",
+  },
+  {
+    slug: "waf-cdn-indicators",
+    field: "Response headers",
+    valid: "CF-Ray: synthetic",
+    invalid: "CF-Ray",
+    expected: "Cloudflare header indicator",
+  },
+  {
+    slug: "web-technology-indicators",
+    field: "Response headers",
+    valid: "Server: nginx",
+    invalid: "Server",
+    expected: "nginx header indicator",
+  },
+];
+
+for (const {
+  slug,
+  field,
+  valid,
+  invalid,
+  expected,
+  select,
+} of remainingLocalCases) {
+  test(
+    slug + " validates input and computes the expected local result",
+    async ({ page }) => {
+      await page.goto("/tools/" + slug);
+      const requests = monitorProcessingRequests(page);
+      const run = page.getByRole("button", { name: "Run", exact: true });
+      const input = page.getByLabel(field, { exact: true });
+      const error = page.locator("main [role='alert']");
+      const result = page.getByRole("region", { name: "Result", exact: true });
+      if (select)
+        await page
+          .getByLabel(select[0], { exact: true })
+          .selectOption(select[1]);
+      await input.fill(invalid);
+      await run.click();
+      await expect(error).toBeVisible();
+      await expect(result).toHaveCount(0);
+      await input.fill(valid);
+      await run.click();
+      await expect(error).toHaveCount(0);
+      await expect(result).toContainText(expected);
+      await expect(result).toContainText("Local calculation");
+      expect(requests).toEqual([]);
+      if (slug === "password-strength-guide") {
+        await expect(
+          result.getByRole("button", { name: "Copy result" }),
+        ).toHaveCount(0);
+        expect(
+          await page.evaluate(() => JSON.stringify(localStorage)),
+        ).not.toContain(valid);
+      }
+    },
+  );
+}

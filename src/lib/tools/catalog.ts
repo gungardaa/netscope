@@ -5,14 +5,15 @@ import {
 } from "./registry";
 export type CatalogItem = Pick<
   ToolDefinition,
-  "slug" | "title" | "description" | "category" | "aliases"
+  "id" | "slug" | "title" | "description" | "category" | "aliases"
 >;
 export type Category = CatalogItem["category"];
 export function catalogItems(
   registry: readonly ToolDefinition[],
 ): CatalogItem[] {
   return getAvailableTools(registry).map(
-    ({ slug, title, description, category, aliases }) => ({
+    ({ id, slug, title, description, category, aliases }) => ({
+      id,
       slug,
       title,
       description,

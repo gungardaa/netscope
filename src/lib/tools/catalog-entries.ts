@@ -369,6 +369,19 @@ onlineTools.push({
 
 export const toolRegistry: readonly ToolDefinition[] = [
   ...localTools(
+    [
+      [
+        "S16",
+        "defensive-report-builder",
+        "Defensive Report Builder",
+        "Build a report from saved check summaries and export it to share.",
+        ["report", "history", "Markdown", "print"],
+      ],
+    ],
+    "security",
+    () => import("@/components/report-workspace"),
+  ),
+  ...localTools(
     analysisEntries,
     "analysis",
     () => import("@/components/analysis-workspace"),

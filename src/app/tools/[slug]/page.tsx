@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getAvailableTools } from "@/lib/tools/registry";
 import { toolRegistry } from "@/lib/tools/catalog-entries";
 import { toolSlugSchema } from "@/lib/validation/tool-slug";
+import { FavoriteTool } from "@/components/favorite-tool";
 
 export default async function ToolPage({
   params,
@@ -32,7 +33,10 @@ export default async function ToolPage({
         / {tool.title}
       </nav>
       <div className="page-head">
-        <h1>{tool.title}</h1>
+        <div className="tool-title">
+          <h1>{tool.title}</h1>
+          <FavoriteTool key={tool.id} id={tool.id} />
+        </div>
         <p>{tool.description}</p>
       </div>
       <Workspace slug={tool.slug} />

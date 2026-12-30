@@ -32,6 +32,14 @@ export function parseHeaders(input: string) {
 
 const responseLimit =
   "Evidence comes from the pasted response only. Policies can vary across routes and browsers.";
+export const headerCheckRules = [
+  "HSTS requires a positive max-age",
+  "CSP enforcement and script sources",
+  "Frame embedding restrictions",
+  "MIME sniffing guard",
+  "Referrer disclosure policy",
+  "Permissions Policy declaration",
+] as const;
 const policyKeys = (value: string) =>
   value
     .split(";")
@@ -111,7 +119,7 @@ export function inspectHeaders(input: string): Finding[] {
   }
   return [
     field(
-      "HSTS requires a positive max-age",
+      headerCheckRules[0],
       !hsts.length
         ? "Missing"
         : !hstsValid
@@ -129,7 +137,7 @@ export function inspectHeaders(input: string): Finding[] {
       "Serve a single suitable HSTS policy on HTTPS after confirming HTTPS coverage.",
     ),
     field(
-      "CSP enforcement and script sources",
+      headerCheckRules[1],
       activeCsp
         ? broad
           ? "Warning"
@@ -149,7 +157,7 @@ export function inspectHeaders(input: string): Finding[] {
       "Review effective directives and narrow script sources to the application’s requirements.",
     ),
     field(
-      "Frame embedding restrictions",
+      headerCheckRules[2],
       frames || validFrame
         ? "Observed"
         : frameOptions.length ||
@@ -166,7 +174,7 @@ export function inspectHeaders(input: string): Finding[] {
       "Use frame-ancestors with the intended embedding origins.",
     ),
     field(
-      "MIME sniffing guard",
+      headerCheckRules[3],
       !mime.length
         ? "Missing"
         : mime.length === 1 && /^nosniff$/i.test(mime[0])
@@ -180,7 +188,7 @@ export function inspectHeaders(input: string): Finding[] {
       "Send nosniff alongside correct response Content-Type values.",
     ),
     field(
-      "Referrer disclosure policy",
+      headerCheckRules[4],
       !referrer.length
         ? "Missing"
         : !lastPolicy
@@ -193,7 +201,7 @@ export function inspectHeaders(input: string): Finding[] {
       "Choose a policy that limits cross-origin URL disclosure.",
     ),
     field(
-      "Permissions Policy declaration",
+      headerCheckRules[5],
       !permissions.length
         ? "Missing"
         : permissions.some((value) =>

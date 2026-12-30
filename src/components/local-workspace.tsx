@@ -12,6 +12,7 @@ import { ResultPanel, ToolForm } from "./tool-controls";
 import { ResultFacts, ResultFindings, ResultTable } from "./result-data";
 import type { Finding } from "@/lib/local/security-headers";
 import type { ResultFreshness, ResultSource } from "@/lib/tools/results";
+import type { HistoryObservation } from "@/lib/local/workspace-data";
 
 type Choice = readonly [value: string, label: string];
 type Field = {
@@ -51,6 +52,7 @@ export type LocalTool = {
   cancellable?: boolean;
   sensitive?: boolean;
   copyOnly?: boolean;
+  summarize?: (output: LocalOutput) => HistoryObservation | undefined;
 };
 
 export function fieldText(form: FormData, name: string) {
@@ -126,7 +128,12 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [output, setOutput] = useState<LocalOutput | null>(null);
+  const [completed, setCompleted] = useState<{
+    output: LocalOutput;
+    checkedAt: string;
+  } | null>(null);
+  const output = completed?.output;
+  const summary = output ? tool.summarize?.(output) : undefined;
   const active = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -154,7 +161,7 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
     setBusy(true);
     setError("");
     setNotice("");
-    setOutput(null);
+    setCompleted(null);
     try {
       for (const field of tool.fields) {
         if (
@@ -176,7 +183,7 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
       }
       const result = await tool.run(form, controller.signal);
       controller.signal.throwIfAborted();
-      setOutput(result);
+      setCompleted({ output: result, checkedAt: new Date().toISOString() });
     } catch (reason) {
       if (active.current === controller)
         setError(
@@ -200,6 +207,11 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
           method="Runs in your browser"
           busy={busy}
           onCancel={tool.cancellable ? cancel : undefined}
+          onReset={() => {
+            setCompleted(null);
+            setError("");
+            setNotice("");
+          }}
         >
           <fieldset disabled={busy}>
             {tool.fields.map((field) => (
@@ -234,6 +246,11 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
               : { ...output }
           }
           copyText={tool.sensitive ? undefined : output.text}
+          history={
+            summary && completed
+              ? { observation: summary, checkedAt: completed.checkedAt }
+              : undefined
+          }
         >
           {output.facts && <ResultFacts items={output.facts} />}
           {output.findings && <ResultFindings items={output.findings} />}

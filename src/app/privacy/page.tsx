@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 export const metadata: Metadata = { title: "Privacy" };
 export default function Privacy() {
   return (
@@ -10,10 +11,18 @@ export default function Privacy() {
       <section>
         <h2>Browser settings</h2>
         <p>
-          Your theme preference is stored in this browser. Choose System to
-          follow your device setting. Clearing this site’s browser data removes
-          the saved preference.
+          The theme and favorites are stored in this browser. Workspace lets you
+          reset your theme or remove favorites.
         </p>
+        <p>
+          You can opt in to save limited summaries from eligible tools. Raw
+          inputs, passwords, tokens, IP addresses, logs, and uploaded files stay
+          out of saved history. Report notes stay open in the current page and
+          are included when you export the report.
+        </p>
+        <Link className="text-link" href="/workspace">
+          Manage browser data
+        </Link>
       </section>
       <section>
         <h2>Local tools</h2>

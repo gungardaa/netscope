@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>NetScope</title>
+  <rect width="256" height="256" rx="60" fill="#171717"/>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="none" stroke="#525252" stroke-width="8"/>
+  <path d="M64 176V80l128 96V80" fill="none" stroke="#fafafa" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 176h14m100-96h14" fill="none" stroke="#fafafa" stroke-width="22" stroke-linecap="round"/>
+</svg>
