@@ -6,13 +6,7 @@ NetScope is a free, open-source web toolkit for network diagnostics, defensive s
 
 The live catalog includes 54 tools across six categories.
 
-## Try it
-
-1. Search the directory for **PCAP Analyzer**.
-2. Select **Use the built-in sample** and choose **Run**.
-3. Review the protocol distribution, top conversations, and packet timeline.
-
-[Desktop directory screenshot](docs/screenshots/directory.png) · [Mobile PCAP sample screenshot](docs/screenshots/pcap-mobile.png)
+![NetScope tool directory in dark mode, with search and category navigation](assets/readme/tool-directory.png)
 
 ## Available tools
 
