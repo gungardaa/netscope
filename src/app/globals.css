@@ -20,6 +20,7 @@
 
 :root {
   color-scheme: light dark;
+  --top-bar-height: 56px;
   --background: light-dark(#ffffff, #0a0a0a);
   --surface: light-dark(#fafafa, #111111);
   --raised: light-dark(#f4f4f5, #171717);
@@ -50,7 +51,7 @@
   }
 }
 .bar {
-  height: 56px;
+  height: var(--top-bar-height);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -121,13 +122,18 @@
 .shell {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
-  min-height: calc(100dvh - 56px);
+  min-height: calc(100dvh - var(--top-bar-height));
 }
 .sidebar,
 .drawer-body {
   background: var(--surface);
 }
 .sidebar {
+  position: sticky;
+  top: var(--top-bar-height);
+  align-self: start;
+  height: calc(100dvh - var(--top-bar-height));
+  overflow-y: auto;
   border-right: 1px solid var(--border);
   padding: 24px 12px;
 }
@@ -582,6 +588,21 @@ dialog::backdrop {
   line-height: 1.6;
   color: var(--muted);
   margin: 10px 0;
+}
+.tool-form-actions,
+.tool-form-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.tool-form-pending [role="status"] {
+  color: var(--muted);
+}
+.tool-form-progress {
+  display: block;
+  max-width: 100%;
+  margin-top: 8px;
 }
 .primary {
   background: var(--primary);

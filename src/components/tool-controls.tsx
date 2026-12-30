@@ -28,21 +28,28 @@ export function ToolForm({
     >
       {children}
       <p className="method">{method}</p>
-      <button className="action primary" type="submit" disabled={busy}>
-        {submitLabel}
-      </button>
-      {busy && (
-        <>
-          <span role="status">Running…</span>
-          {progress !== undefined && (
-            <progress max={100} value={progress} aria-label="Progress" />
-          )}
-          {onCancel && (
-            <button type="button" className="action" onClick={onCancel}>
-              Cancel
-            </button>
-          )}
-        </>
+      <div className="tool-form-actions">
+        <button className="action primary" type="submit" disabled={busy}>
+          {submitLabel}
+        </button>
+        {busy && (
+          <div className="tool-form-pending">
+            <span role="status">Running…</span>
+            {onCancel && (
+              <button type="button" className="action" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {busy && progress !== undefined && (
+        <progress
+          className="tool-form-progress"
+          max={100}
+          value={progress}
+          aria-label="Progress"
+        />
       )}
     </form>
   );

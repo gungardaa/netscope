@@ -63,4 +63,31 @@ test("responsive shell stays within all specified widths", async ({
         path: info.outputPath("directory-" + width + ".png"),
       });
   }
+
+  const sidebar = page.locator(".sidebar");
+  const allTools = sidebar.getByRole("link", {
+    name: "All tools",
+    exact: true,
+  });
+  const linkTop = () =>
+    allTools.evaluate((link) => link.getBoundingClientRect().top);
+  const initialTop = await linkTop();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(300);
+  await expect.poll(linkTop).toBe(initialTop);
+  await expect(allTools).toBeInViewport();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({
+    path: info.outputPath("directory-sticky-sidebar.png"),
+  });
+
+  await page.setViewportSize({ width: 1024, height: 360 });
+  const feedback = sidebar.getByRole("link", { name: "Feedback", exact: true });
+  await feedback.focus();
+  await expect(feedback).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() => sidebar.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
 });

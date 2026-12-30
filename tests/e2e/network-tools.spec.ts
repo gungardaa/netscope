@@ -4,6 +4,16 @@ test("compares public DNS results and distinguishes a partial lookup", async ({
   page,
 }, info) => {
   let lookups = 0;
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const width = info.project.name === "mobile" ? 375 : 1440;
+  await page.setViewportSize({
+    width: info.project.name === "mobile" ? 320 : width,
+    height: 850,
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.route("**/api/dns", async (route) => {
     lookups++;
     expect(route.request().postDataJSON()).toEqual({
@@ -11,6 +21,7 @@ test("compares public DNS results and distinguishes a partial lookup", async ({
       name: "example.com",
       type: "A",
     });
+    await pending;
     const observedAt = "2026-12-29T12:00:00.000Z";
     await route.fulfill({
       json: {
@@ -59,7 +70,41 @@ test("compares public DNS results and distinguishes a partial lookup", async ({
   ).toBeVisible();
   expect(lookups).toBe(0);
   await page.getByLabel("DNS name").fill("example.com");
-  await page.getByRole("button", { name: "Run lookup" }).click();
+  const run = page.getByRole("button", { name: "Run lookup" });
+  const running = page.getByRole("status").filter({ hasText: "Running…" });
+  const cancel = page.getByRole("button", { name: "Cancel" });
+  try {
+    await run.click();
+    await expect(run).toBeDisabled();
+    await expect(running).toBeVisible();
+    await expect(cancel).toBeVisible();
+    const [runBox, runningBox, cancelBox] = await Promise.all([
+      run.boundingBox(),
+      running.boundingBox(),
+      cancel.boundingBox(),
+    ]);
+    if (!runBox || !runningBox || !cancelBox)
+      throw new Error("Loading controls were absent.");
+    expect(
+      Math.max(
+        runningBox.x - runBox.x - runBox.width,
+        runningBox.y - runBox.y - runBox.height,
+      ),
+    ).toBeGreaterThanOrEqual(8);
+    expect(
+      cancelBox.x - runningBox.x - runningBox.width,
+    ).toBeGreaterThanOrEqual(8);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.locator(".tool-form").screenshot({
+      path: info.outputPath("lookup-running.png"),
+    });
+  } finally {
+    release();
+  }
   await expect(
     page.getByRole("heading", { name: "Partial result" }),
   ).toBeVisible();
@@ -73,7 +118,6 @@ test("compares public DNS results and distinguishes a partial lookup", async ({
     page.getByText("The lookup did not finish in time.", { exact: true }),
   ).toBeVisible();
   expect(lookups).toBe(1);
-  const width = info.project.name === "mobile" ? 375 : 1440;
   await page.setViewportSize({ width, height: 850 });
   expect(
     await page.evaluate(
