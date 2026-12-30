@@ -28,9 +28,29 @@ export default function About() {
         </p>
       </section>
       <section>
+        <h2>Data sources</h2>
+        <p>
+          DNS answers come from Cloudflare and Google Public DNS. IANA publishes
+          the address and registration service registries. Verisign and ARIN
+          supply the supported registration records.
+        </p>
+        <p>
+          Advisory lookups use OSV and the NIST National Vulnerability Database.
+          CISA KEV and FIRST EPSS supply evidence for the prioritization lookup.
+        </p>
+        <p>
+          This product uses data from the NVD API but is not endorsed or
+          certified by the NVD.
+        </p>
+      </section>
+      <section>
         <h2>Built with</h2>
         <p>
           NetScope uses Next.js and React, the Geist typeface, and Lucide icons.
+        </p>
+        <p>
+          NetScope uses the MIT License. Third-party packages, fonts, and data
+          retain their own license terms.
         </p>
         {repositoryUrl && (
           <a className="text-link" href={repositoryUrl}>
