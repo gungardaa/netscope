@@ -48,6 +48,19 @@ test("every listed tool has a working direct route", async ({
   );
   expect(links).toHaveLength(53);
   expect(new Set(links.map(({ href }) => href)).size).toBe(links.length);
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.ok()).toBe(true);
+  expect(sitemap.headers()["content-type"]).toContain("xml");
+  const sitemapPaths = Array.from(
+    (await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g),
+    ([, url]) => new URL(url).pathname,
+  );
+  expect(
+    sitemapPaths.filter((path) => path.startsWith("/tools/")).sort(),
+  ).toEqual(links.map(({ href }) => href).sort());
+  expect(await (await request.get("/robots.txt")).text()).toContain(
+    "Sitemap: https://ardanareswara-netscope.vercel.app/sitemap.xml",
+  );
   for (let offset = 0; offset < links.length; offset += 5) {
     await Promise.all(
       links.slice(offset, offset + 5).map(async ({ href, title }) => {
@@ -57,6 +70,34 @@ test("every listed tool has a working direct route", async ({
       }),
     );
   }
+});
+
+test("opens related tools from the result workspace", async ({ page }) => {
+  await page.goto("/tools/dns-lookup");
+  const related = page.getByRole("region", { name: "Related tools" });
+  await expect(
+    related.getByRole("link", { name: /^Email Security Records/ }),
+  ).toHaveAttribute("href", "/tools/email-security-records");
+  await expect(related.getByRole("link", { name: /^DNS Lookup/ })).toHaveCount(
+    0,
+  );
+
+  await page.goto("/tools/security-headers");
+  await page
+    .getByLabel("Response headers")
+    .fill("Strict-Transport-Security: max-age=3600");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Result" })).toBeVisible();
+  await expect(
+    related.getByRole("link", { name: /^Cookie Flag Inspector/ }),
+  ).toBeVisible();
+  await related
+    .getByRole("link", { name: /^Defensive Report Builder/ })
+    .click();
+  await expect(page).toHaveURL("/tools/defensive-report-builder");
+  await expect(
+    page.getByRole("heading", { name: "Defensive Report Builder", level: 1 }),
+  ).toBeVisible();
 });
 
 const onlineCases = [

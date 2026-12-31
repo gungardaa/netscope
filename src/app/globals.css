@@ -388,6 +388,14 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 13px;
 }
+.related-tools {
+  margin-top: 32px;
+}
+.related-tools h2 {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 550;
+}
 .skip {
   position: fixed;
   left: 12px;
@@ -1031,6 +1039,7 @@ dialog::backdrop {
       .crumb,
       .page-head,
       .report-controls,
+      .related-tools,
       .drawer,
       nextjs-portal
     ) {

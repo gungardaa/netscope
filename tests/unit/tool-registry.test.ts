@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getAvailableTools, type ToolDefinition } from "@/lib/tools/registry";
+import { relatedToolsFor } from "@/lib/tools/related";
 import { fixtureTool } from "../fixtures/tool-registry";
 import { toolSlugSchema } from "@/lib/validation/tool-slug";
 
@@ -86,7 +87,13 @@ describe("public tool registry", () => {
       vi.stubEnv("NETSCOPE_ENABLE_WEBSITE_TOOLS", "0");
       vi.stubEnv("NETSCOPE_ENABLE_SECURITY_WEBSITE_TOOLS", "0");
       const { toolRegistry } = await import("@/lib/tools/catalog-entries");
-      const slugs = getAvailableTools(toolRegistry).map(({ slug }) => slug);
+      const availableTools = getAvailableTools(toolRegistry);
+      const slugs = availableTools.map(({ slug }) => slug);
+      const { default: sitemap } = await import("@/app/sitemap");
+      const sitemapTools = sitemap()
+        .map(({ url }) => new URL(url).pathname)
+        .filter((path) => path.startsWith("/tools/"));
+      expect(sitemapTools).toEqual(slugs.map((slug) => `/tools/${slug}`));
       expect(slugs).toHaveLength(size);
       expect(slugs.includes("dns-lookup")).toBe(providerEnabled);
       expect(slugs.includes("public-ip-information")).toBe(providerEnabled);
@@ -94,6 +101,11 @@ describe("public tool registry", () => {
       expect(slugs).toContain("defensive-report-builder");
       expect(slugs).not.toContain("https-redirect-inspector");
       expect(slugs).not.toContain("tls-connection-inspector");
+      const related = relatedToolsFor("dns-lookup", availableTools).map(
+        ({ slug }) => slug,
+      );
+      expect(related.includes("email-security-records")).toBe(cve);
+      expect(related).not.toContain("dns-lookup");
     },
   );
 });

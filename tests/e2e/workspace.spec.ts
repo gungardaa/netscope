@@ -223,6 +223,9 @@ test("saves only chosen summaries, exports matching evidence, and allows deletin
   await expect(preview).toBeVisible();
   await expect(page.getByRole("button", { name: "Print report" })).toBeHidden();
   await expect(page.getByLabel("Notes (optional)")).toBeHidden();
+  await expect(
+    page.getByRole("region", { name: "Related tools" }),
+  ).toBeHidden();
   await page.emulateMedia({ media: "screen" });
   await page.reload();
   await expect(page.getByLabel(/^Security Headers/)).not.toBeChecked();

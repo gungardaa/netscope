@@ -41,6 +41,35 @@ test("an unpublished tool route returns 404", async ({ request }) => {
   expect(response.status()).toBe(404);
 });
 
+test("serves tool-specific metadata to visitors and link previews", async ({
+  page,
+  request,
+}) => {
+  const path = "/tools/subnet-calculator";
+  const title = "Subnet Calculator | NetScope";
+  const canonical = `https://ardanareswara-netscope.vercel.app${path}`;
+  await page.goto(path);
+  await expect(page).toHaveTitle(title);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    canonical,
+  );
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    "Calculate an IPv4 or IPv6 network, address range, and mask.",
+  );
+
+  const response = await request.get(path, {
+    headers: { "User-Agent": "Twitterbot" },
+  });
+  expect(response.ok()).toBe(true);
+  const head = (await response.text()).split("</head>")[0];
+  expect(head).toContain(`property="og:title" content="${title}"`);
+  expect(head).toContain(`property="og:url" content="${canonical}"`);
+  expect(head).toContain('property="og:description"');
+  expect(head).toContain(`name="twitter:title" content="${title}"`);
+});
+
 test("serves security headers for pages and the health route", async ({
   request,
 }) => {

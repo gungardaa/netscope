@@ -5,9 +5,11 @@ import { toolRegistry } from "@/lib/tools/catalog-entries";
 import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { siteOrigin } from "@/lib/project-links";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteOrigin),
   title: {
     default: "NetScope",
     template: "%s | NetScope",
