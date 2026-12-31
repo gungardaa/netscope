@@ -21,6 +21,17 @@ describe("catalog discovery", () => {
     expect(searchCatalog(items, "subnet", "dns")).toEqual([]);
     expect(searchCatalog(items, "domain")).toHaveLength(2);
   });
+  it("matches all words across the title, category, and aliases", () => {
+    expect(searchCatalog(items, " CIDR  calculator subnet ")).toEqual([base]);
+    expect(searchCatalog(items, "calculator cidr", "dns")).toEqual([]);
+    expect(searchCatalog(items, "cidr missing")).toEqual([]);
+  });
+  it("prefers a title containing all words over a match that needs aliases", () => {
+    const aliasMatch = { ...base, aliases: ["dns", "overview"] };
+    expect(
+      searchCatalog([...items.slice(0, 2), aliasMatch], "overview dns"),
+    ).toEqual([items[0], aliasMatch]);
+  });
   it("falls back for unknown categories", () => {
     expect(categoryFrom("constructor")).toBeNull();
     expect(categoryFrom("ip")).toBe("ip");

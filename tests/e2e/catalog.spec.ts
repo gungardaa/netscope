@@ -5,7 +5,7 @@ test("searches a fixture catalog, scopes a category, and opens a tool by keyboar
 }) => {
   await page.goto("/");
   const search = page.getByRole("searchbox", { name: "Search tools" });
-  await search.fill("CHARACTERS");
+  await search.fill("CHARACTERS  length");
   await expect(page.getByRole("link", { name: /Text Length/ })).toBeVisible();
   await search.fill("missing term");
   await expect(page.getByText("No tools match your search.")).toBeVisible();
@@ -24,6 +24,12 @@ test("searches a fixture catalog, scopes a category, and opens a tool by keyboar
     "aria-activedescendant",
     "palette-result-1",
   );
+  await combo.fill("text CHARACTERS");
+  const matches = page.getByRole("listbox", { name: "Tools" });
+  await expect(matches.getByRole("option")).toHaveCount(1);
+  await expect(
+    matches.getByRole("option", { name: /Text Length/ }),
+  ).toBeVisible();
   await combo.press("Enter");
   await expect(page).toHaveURL(/tools\/text-length$/);
   await expect(
