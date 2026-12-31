@@ -99,7 +99,7 @@ test("shows source attribution and partial DNS coverage on desktop and mobile", 
     page.getByText("The upstream lookup timed out.", { exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByText("Provider lookup · observed · Cloudflare 1.1.1.1", {
+    page.getByText("Provider lookup (observed), Cloudflare 1.1.1.1", {
       exact: false,
     }),
   ).toBeVisible();

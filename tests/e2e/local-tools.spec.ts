@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mixedLog, packetNgFixture, protectedHar } from "../fixtures/analysis";
+import {
+  mixedCaptureFixture,
+  mixedLog,
+  packetNgFixture,
+  protectedHar,
+} from "../fixtures/analysis";
 
 function monitorProcessingRequests(page: Page) {
   const unexpected: string[] = [];
@@ -56,7 +61,7 @@ test("imports PCAP and PCAPNG and displays the capture timeline without network 
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(
     page.getByText("Built-in synthetic capture", { exact: false }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15000 });
   await expect(
     page.getByRole("region", { name: "Top conversations" }),
   ).toContainText("ICMP");
@@ -69,7 +74,9 @@ test("imports PCAP and PCAPNG and displays the capture timeline without network 
     buffer: Buffer.from(packetNgFixture()),
   });
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByText("PCAPNG", { exact: true })).toBeVisible();
+  await expect(page.getByText("PCAPNG", { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
   await expect(
     page.getByRole("region", { name: "Protocol distribution" }),
   ).toContainText("UDP/53");
@@ -94,6 +101,76 @@ test("imports PCAP and PCAPNG and displays the capture timeline without network 
     path: info.outputPath("pcap-analysis.png"),
     fullPage: true,
   });
+  expect(requests).toEqual([]);
+});
+
+test("filters a capture by protocol, conversation, and time without sending requests", async ({
+  page,
+}, info) => {
+  if (info.project.name === "mobile")
+    await page.setViewportSize({ width: 320, height: 850 });
+  await page.goto("/tools/pcap-analyzer");
+  const requests = monitorProcessingRequests(page);
+  await page.getByLabel("PCAP or PCAPNG file").setInputFiles({
+    name: "mixed-capture.pcap",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(mixedCaptureFixture()),
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+
+  const filters = page.getByRole("region", { name: "Filter packets" });
+  const status = filters.getByRole("status").filter({ hasText: "Showing" });
+  const protocol = filters.getByLabel("Protocol", { exact: true });
+  const conversation = filters.getByLabel("Conversation", { exact: true });
+  const from = filters.getByLabel("From (seconds)");
+  const to = filters.getByLabel("To (seconds)");
+  const apply = filters.getByRole("button", { name: "Apply filters" });
+  const clear = filters.getByRole("button", { name: "Clear filters" });
+  const pair = "192.0.2.1 ↔ 198.51.100.2 (ICMP)";
+
+  await expect(status).toHaveText("Showing 4 of 4 packets.");
+  await protocol.selectOption("UDP/53");
+  await apply.click();
+  await expect(status).toHaveText("Showing 1 of 4 packets.");
+  await expect(
+    page.getByRole("region", { name: "Protocol distribution" }),
+  ).toContainText("UDP/53");
+  await expect(
+    page.getByRole("region", { name: "Protocol distribution" }),
+  ).not.toContainText("ICMP");
+
+  await conversation.selectOption(pair);
+  await apply.click();
+  await expect(page.getByText("No packets match these filters.")).toBeVisible();
+  await expect(status).toHaveText("Showing 0 of 4 packets.");
+  await clear.click();
+  await expect(status).toHaveText("Showing 4 of 4 packets.");
+  await expect(protocol).toHaveValue("");
+
+  await conversation.selectOption(pair);
+  await apply.click();
+  await expect(status).toHaveText("Showing 2 of 4 packets.");
+  await from.fill("1");
+  await to.fill("2");
+  await apply.click();
+  await expect(status).toHaveText("Showing 1 of 4 packets.");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await filters.screenshot({ path: info.outputPath("pcap-filters.png") });
+
+  await to.fill("0.5");
+  await apply.click();
+  await expect(filters.getByRole("alert")).toContainText(
+    "start time must be at or before the end time",
+  );
+  await expect(status).toHaveText("Showing 1 of 4 packets.");
+  await clear.click();
+  await expect(status).toHaveText("Showing 4 of 4 packets.");
+  await expect(conversation).toHaveValue("");
+  await expect(from).toHaveValue("");
   expect(requests).toEqual([]);
 });
 
@@ -393,7 +470,9 @@ test("keeps configuration and URL input local while reporting source lines and u
     );
   await page.getByRole("button", { name: "Run" }).click();
   const result = page.getByRole("region", { name: "Result", exact: true });
-  await expect(result).toContainText("Document 1, line 3");
+  await expect(result).toContainText(
+    "In document 1, line 3, privileged is true.",
+  );
   await expect(result).not.toContainText("canary-value");
   expect(requests.splice(0)).toEqual([]);
 

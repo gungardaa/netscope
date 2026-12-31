@@ -54,8 +54,15 @@ export type PipelineStep = Exclude<(typeof stepChoices)[number][0], "">;
 
 type ByteInput = { text: string; file?: ArrayBuffer };
 type FileInput = { file: ArrayBuffer };
+export type CaptureFilters = {
+  protocol?: string;
+  conversation?: string;
+  time?: { captureStart: number; from?: number; to?: number };
+};
 export type AnalysisJob =
-  | ({ kind: "capture" } & (FileInput | { sample: true }))
+  | ({ kind: "capture"; filters?: CaptureFilters } & (
+      FileInput | { sample: true }
+    ))
   | ({ kind: "frame"; link: number } & ByteInput)
   | ({ kind: "hex"; offset: number } & ByteInput)
   | ({ kind: "entropy"; blockSize: number } & ByteInput)

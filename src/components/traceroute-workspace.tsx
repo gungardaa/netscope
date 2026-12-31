@@ -41,14 +41,10 @@ const tool: LocalTool = {
         ["Address families", families.join(", ") || "No addresses reported"],
       ],
       orderedSteps: trace.hops.map((hop) => ({
-        label:
-          "Hop " +
-          hop.number +
-          " · " +
-          (hop.addresses.join(", ") || "Address not reported"),
+        label: `Hop ${hop.number} (${hop.addresses.join(", ") || "address not reported"})`,
         detail: hop.probes
           .map((probe) => (probe === "*" ? "No reply" : probe))
-          .join(" · "),
+          .join(", "),
       })),
       warnings: [
         "Probe times come from the imported report. Each time is measured from the original sender to that hop.",

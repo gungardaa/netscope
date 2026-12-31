@@ -20,6 +20,7 @@ import { readCertificate } from "@/lib/local/certificates";
 import {
   ipv4DnsFrame,
   ipv6TcpFrame,
+  mixedCaptureFixture,
   mixedLog,
   packetNgFixture,
   protectedHar,
@@ -116,7 +117,7 @@ describe("packet and capture imports", () => {
     expect(frame.tables?.[0]?.rows).toContainEqual(["VLAN ID", "3"]);
     expect(frame.tables?.at(-1)?.rows).toContainEqual([
       "Answer 1",
-      "example.com · A · TTL 60 s · 192.0.2.5",
+      "example.com A 192.0.2.5 (TTL 60 s)",
     ]);
     expect(frame.facts).toContainEqual(["Coverage", "Decoded"]);
   });
@@ -190,8 +191,62 @@ describe("packet and capture imports", () => {
     new DataView(capture.buffer).setUint32(20, 127, true);
     const result = inspectCapture(capture);
     expect(result.tables?.[0]?.rows).toContainEqual(["Unsupported", "2"]);
-    expect(result.tables?.[1]?.rows).toContainEqual(["127 · unsupported", "2"]);
+    expect(result.tables?.[1]?.rows).toContainEqual(["127 (unsupported)", "2"]);
     expect(() => inspectCapture(Uint8Array.of(1, 2, 3, 4))).toThrow(/header/);
+  });
+
+  it("combines inclusive time ranges, exact protocols, and bidirectional conversations", () => {
+    const capture = mixedCaptureFixture();
+    const complete = inspectCapture(capture);
+    expect(complete.capture.packets).toBe(4);
+    expect(complete.capture.protocols).toEqual(["ICMP", "UDP/53"]);
+    const conversation = complete.capture.conversations[0];
+    expect(
+      inspectCapture(capture, false, { conversation }).capture.packets,
+    ).toBe(2);
+    const time = {
+      captureStart: complete.capture.timeRange!.first,
+      from: 1,
+      to: 2,
+    };
+    expect(inspectCapture(capture, false, { time }).capture.packets).toBe(2);
+    const result = inspectCapture(capture, false, {
+      conversation,
+      time,
+      protocol: "ICMP",
+    });
+    expect(result.facts).toContainEqual(["Packets", "1"]);
+    expect(
+      result.tables?.find(({ title }) => title === "Protocol distribution")
+        ?.rows,
+    ).toEqual([["ICMP", "1"]]);
+    expect(
+      inspectCapture(capture, false, { conversation, protocol: "UDP/53" })
+        .capture.packets,
+    ).toBe(0);
+  });
+
+  it("excludes untimed PCAPNG records only when a time bound is set", () => {
+    const capture = packetNgFixture();
+    expect(
+      inspectCapture(capture, false, { protocol: "UDP/53" }).capture.packets,
+    ).toBe(2);
+    const result = inspectCapture(capture, false, {
+      protocol: "UDP/53",
+      time: { captureStart: 3500, to: 0 },
+    });
+    expect(result.facts).toContainEqual(["Packets", "1"]);
+    expect(result.facts).toContainEqual(["Packets with timestamp", "1"]);
+  });
+
+  it("enforces the capture record limit even when no records match", () => {
+    const capture = new Uint8Array(24 + 16 * 100001);
+    capture.set(sampleCapture().subarray(0, 24));
+    expect(() =>
+      inspectCapture(capture, false, {
+        time: { captureStart: 0, from: 1 },
+      }),
+    ).toThrow(/at most 100,000 packet records/i);
   });
 
   it("reads a big-endian nanosecond PCAP without treating fractions as microseconds", () => {
@@ -301,7 +356,7 @@ describe("local text, log, and HAR tools", () => {
       "0",
       "6",
       "yes=12",
-      "1 · yes\n2 · 12\nword · yes",
+      "1 = yes\n2 = 12\nword = yes",
     ]);
     expect(
       testRegex("(?:)", "gu", "😀").tables?.[0]?.rows.map(([start]) => start),

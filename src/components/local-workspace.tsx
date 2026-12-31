@@ -2,14 +2,22 @@
 
 import Image from "next/image";
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { ResultPanel, ToolForm } from "./tool-controls";
-import { ResultFacts, ResultFindings, ResultTable } from "./result-data";
+import {
+  ResultFacts,
+  ResultFindings,
+  ResultTable,
+  ResultTables,
+  type TitledResultTable,
+} from "./result-data";
 import type { Finding } from "@/lib/local/security-headers";
 import type { ResultFreshness, ResultSource } from "@/lib/tools/results";
 import type { HistoryObservation } from "@/lib/local/workspace-data";
@@ -34,7 +42,7 @@ export type LocalOutput = {
   findings?: Finding[];
   facts?: ReadonlyArray<readonly [label: string, value: string]>;
   table?: { headers: string[]; rows: string[][] };
-  tables?: { title: string; headers: string[]; rows: string[][] }[];
+  tables?: TitledResultTable[];
   text?: string;
   image?: string;
   warnings?: string[];
@@ -43,16 +51,13 @@ export type LocalOutput = {
   orderedSteps?: { label: string; detail: string }[];
 };
 
-export type LocalTool = {
+export type LocalTool<Output extends LocalOutput = LocalOutput> = {
   fields: Field[];
-  run: (
-    values: FormData,
-    signal: AbortSignal,
-  ) => LocalOutput | Promise<LocalOutput>;
+  run: (values: FormData, signal: AbortSignal) => Output | Promise<Output>;
   cancellable?: boolean;
   sensitive?: boolean;
   copyOnly?: boolean;
-  summarize?: (output: LocalOutput) => HistoryObservation | undefined;
+  summarize?: (output: Output) => HistoryObservation | undefined;
 };
 
 export function fieldText(form: FormData, name: string) {
@@ -119,7 +124,13 @@ function LocalField({ field }: { field: Field }) {
 
 const subscribeToHydration = () => () => {};
 
-export function LocalWorkspace({ tool }: { tool: LocalTool }) {
+export function LocalWorkspace<Output extends LocalOutput>({
+  tool,
+  renderResult,
+}: {
+  tool: LocalTool<Output>;
+  renderResult?: (output: Output) => ReactNode;
+}) {
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
     () => true,
@@ -129,7 +140,7 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [completed, setCompleted] = useState<{
-    output: LocalOutput;
+    output: Output;
     checkedAt: string;
   } | null>(null);
   const output = completed?.output;
@@ -230,7 +241,12 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
           {error}
         </div>
       )}
-      {output && (
+      {completed && renderResult && (
+        <Fragment key={completed.checkedAt}>
+          {renderResult(completed.output)}
+        </Fragment>
+      )}
+      {output && !renderResult && (
         <ResultPanel
           result={{
             method: "local",
@@ -255,19 +271,7 @@ export function LocalWorkspace({ tool }: { tool: LocalTool }) {
           {output.facts && <ResultFacts items={output.facts} />}
           {output.findings && <ResultFindings items={output.findings} />}
           {output.table && <ResultTable {...output.table} />}
-          {output.tables?.map(({ title, headers, rows }) => (
-            <section
-              className={
-                headers.length === 2
-                  ? "diagnostic-detail compact-table"
-                  : "diagnostic-detail"
-              }
-              key={title}
-            >
-              <h3>{title}</h3>
-              <ResultTable label={title} headers={headers} rows={rows} />
-            </section>
-          ))}
+          {output.tables && <ResultTables tables={output.tables} />}
           {output.orderedSteps && (
             <ol className="route-steps" aria-label="Imported hop sequence">
               {output.orderedSteps.map(({ label, detail }, index) => (

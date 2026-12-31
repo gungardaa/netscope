@@ -9,6 +9,7 @@ function publicLink(value: string | undefined) {
     return null;
   }
 }
+export const siteOrigin = "https://ardanareswara-netscope.vercel.app";
 export const repositoryUrl = publicLink(process.env.NETSCOPE_REPOSITORY_URL);
 export const issueTrackerUrl = publicLink(
   process.env.NETSCOPE_ISSUE_TRACKER_URL,

@@ -272,7 +272,7 @@ function OutputDetails({
   if ("observations" in data) {
     return (
       <>
-        {"host" in data && <p>Host · {data.host}</p>}
+        {"host" in data && <p>Records for {data.host}</p>}
         <DnsDetails
           observations={data.observations}
           compare={mode === "compare"}
@@ -328,7 +328,8 @@ function OutputDetails({
       <>
         {query && (
           <p>
-            {query.name} · {query.type} · {resolvers[query.resolver].name}
+            {query.type} lookup for {query.name} via{" "}
+            {resolvers[query.resolver].name}
           </p>
         )}
         <p className="method">
@@ -353,7 +354,7 @@ function OutputDetails({
             observation.state === "failed"
               ? observation.error.message
               : observation.responseCode +
-                (observation.state === "truncated" ? " · Truncated" : ""),
+                (observation.state === "truncated" ? " (truncated)" : ""),
             observation.state === "failed"
               ? "Unavailable"
               : observation.records

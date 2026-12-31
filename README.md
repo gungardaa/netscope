@@ -21,7 +21,7 @@ The live catalog includes 54 tools across six categories.
 
 MAC Address Utility formats addresses and identifies their address bits. JWT Decoder shows unverified claims. Hash Generator supports SHA-256, SHA-384, and SHA-512 for text and files up to 16 MiB.
 
-PCAP Analyzer reads PCAP and PCAPNG files up to 16 MiB. Packet analysis covers supported network headers and complete DNS messages. HAR Analyzer summarizes requests by origin and withholds URL credentials, paths, query data, headers, and payloads.
+PCAP Analyzer reads PCAP and PCAPNG files up to 16 MiB and filters the summary by time range, protocol, or conversation in the browser. Packet analysis covers supported network headers and complete DNS messages. HAR Analyzer summarizes requests by origin and withholds URL credentials, paths, query data, headers, and payloads.
 
 ## Limits
 

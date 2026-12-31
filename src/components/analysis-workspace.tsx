@@ -1,11 +1,9 @@
 "use client";
 
-import {
-  LocalWorkspace,
-  fieldText,
-  type LocalTool,
-  type LocalOutput,
-} from "./local-workspace";
+import { LocalWorkspace, fieldText, type LocalTool } from "./local-workspace";
+import { CaptureResults } from "./capture-results";
+import type { CaptureOutput } from "@/lib/local/analysis/capture";
+import { runAnalysisWorker, runCapture } from "@/lib/local/analysis/run-worker";
 import {
   mib,
   fileLimits,
@@ -18,62 +16,6 @@ import {
 
 type Field = LocalTool["fields"][number];
 type FileKind = keyof typeof fileLimits;
-
-function runWorker(
-  job: AnalysisJob,
-  signal: AbortSignal,
-): Promise<LocalOutput> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(
-      new URL("../lib/local/analysis/analysis.worker.ts", import.meta.url),
-    );
-    function cleanup() {
-      window.clearTimeout(timeout);
-      signal.removeEventListener("abort", cancel);
-      worker.terminate();
-    }
-    function cancel() {
-      cleanup();
-      reject(signal.reason);
-    }
-    const timeout = window.setTimeout(
-      () => {
-        cleanup();
-        reject(
-          new Error(
-            job.kind === "regex"
-              ? "The regex test timed out. Try a simpler pattern or shorter text."
-              : "The analysis timed out. Try a smaller input.",
-          ),
-        );
-      },
-      job.kind === "regex" ? 3500 : 12000,
-    );
-    signal.addEventListener("abort", cancel, { once: true });
-    worker.onmessage = ({
-      data,
-    }: MessageEvent<{ output: LocalOutput } | { error: string }>) => {
-      cleanup();
-      if ("output" in data) resolve(data.output);
-      else reject(new Error(data.error));
-    };
-    worker.onerror = worker.onmessageerror = () => {
-      cleanup();
-      reject(
-        new Error("The analysis worker could not load or return a result."),
-      );
-    };
-    try {
-      worker.postMessage(job, "file" in job && job.file ? [job.file] : []);
-    } catch {
-      cleanup();
-      reject(
-        new Error("The browser could not send the input to the local worker."),
-      );
-    }
-  });
-}
 
 const limitLabel = (size: number) =>
   size >= mib ? size / mib + " MiB" : size / 1024 + " KiB";
@@ -91,13 +33,16 @@ function textField(label: string, example: string, maxLength = 100000): Field {
 function textValue(form: FormData) {
   return fieldText(form, "text");
 }
-async function getFile(form: FormData, kind: FileKind) {
+function getFileSource(form: FormData, kind: FileKind) {
   const file = form.get("file");
   if (!(file instanceof File) || !file.name) return undefined;
   const max = fileLimits[kind];
   if (file.size > max)
     throw new Error("Choose a file of " + limitLabel(max) + " or less.");
-  return file.arrayBuffer();
+  return file;
+}
+async function getFile(form: FormData, kind: FileKind) {
+  return getFileSource(form, kind)?.arrayBuffer();
 }
 async function requiredFile(form: FormData, kind: FileKind) {
   const file = await getFile(form, kind);
@@ -115,7 +60,7 @@ function tool(
     sensitive,
     copyOnly: !sensitive,
     async run(form, signal) {
-      return runWorker(await prepare(form), signal);
+      return runAnalysisWorker(await prepare(form), signal);
     },
   };
 }
@@ -137,23 +82,27 @@ const sampleField: Field = {
   label: "Use the built-in sample",
   hint: "The sample is used when no file is selected.",
 };
-const tools: Record<string, LocalTool> = {
-  "pcap-analyzer": tool(
-    [
-      fileField(
-        "capture",
-        "PCAP or PCAPNG file",
-        "Up to 100,000 packet records.",
-      ),
-      sampleField,
-    ],
-    async (form) => {
-      const file = await getFile(form, "capture");
-      if (file) return { kind: "capture", file };
-      if (form.has("sample")) return { kind: "capture", sample: true };
+const captureTool: LocalTool<CaptureOutput & { file?: File }> = {
+  fields: [
+    fileField(
+      "capture",
+      "PCAP or PCAPNG file",
+      "Up to 100,000 packet records.",
+    ),
+    sampleField,
+  ],
+  cancellable: true,
+  sensitive: true,
+  async run(form, signal) {
+    const file = getFileSource(form, "capture");
+    if (!file && !form.has("sample")) {
       throw new Error("Choose a capture file or select the built-in sample.");
-    },
-  ),
+    }
+    return { ...(await runCapture(file, signal)), file };
+  },
+};
+
+const tools: Record<string, LocalTool> = {
   "packet-frame-decoder": tool(
     [
       {
@@ -359,5 +308,16 @@ const tools: Record<string, LocalTool> = {
 };
 
 export default function AnalysisWorkspace({ slug }: { slug: string }) {
+  if (slug === "pcap-analyzer") {
+    return (
+      <LocalWorkspace
+        key={slug}
+        tool={captureTool}
+        renderResult={({ file, ...output }) => (
+          <CaptureResults initial={output} file={file} />
+        )}
+      />
+    );
+  }
   return <LocalWorkspace key={slug} tool={tools[slug]} />;
 }

@@ -46,10 +46,10 @@ test("imports a local route report and labels unanswered hops", async ({
     page.getByRole("list", { name: "Imported hop sequence" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Hop 1 · 192.168.1.1", { exact: true }),
+    page.getByText("Hop 1 (192.168.1.1)", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("No reply · No reply · No reply", { exact: true }),
+    page.getByText("No reply, No reply, No reply", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/Local traceroute file/)).toBeVisible();
   expect(calls).toEqual([]);
@@ -78,7 +78,7 @@ test("labels DNS timing, the execution point, and partial measurements", async (
         observedAt: date,
         data: {
           kind: "dns-timing",
-          observationPoint: "NetScope server · local runtime",
+          observationPoint: "NetScope server (local runtime)",
           attempts: [
             {
               elapsedMs: 15,
@@ -129,7 +129,7 @@ test("labels DNS timing, the execution point, and partial measurements", async (
   await expect(
     page.getByRole("heading", { name: "Partial result" }),
   ).toBeVisible();
-  await expect(page.getByText(/NetScope server · local runtime/)).toBeVisible();
+  await expect(page.getByText("NetScope server (local runtime)")).toBeVisible();
   await expect(
     page.getByText("1 of 2 attempts", { exact: true }),
   ).toBeVisible();

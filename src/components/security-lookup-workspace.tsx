@@ -296,7 +296,7 @@ export default function SecurityLookupWorkspace({ slug }: { slug: string }) {
                       <option value="">Enter coordinates manually</option>
                       {packages.map(({ name, version }, index) => (
                         <option key={name} value={index}>
-                          {name} · {version}
+                          {name} ({version})
                         </option>
                       ))}
                     </select>

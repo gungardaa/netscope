@@ -1,3 +1,5 @@
+import { sampleCapture } from "../../src/lib/local/analysis/samples";
+
 export function ipv4DnsFrame() {
   const frame = Buffer.from(
     "020000000002020000000001810000030800" +
@@ -20,6 +22,31 @@ export function ipv6TcpFrame() {
       "hex",
     ),
   );
+}
+
+export function mixedCaptureFixture() {
+  const sample = sampleCapture();
+  const original = new DataView(sample.buffer);
+  const firstSecond = original.getUint32(24, true);
+  const extraIcmp = sample.slice(40, 40 + original.getUint32(32, true));
+  extraIcmp[14 + 12 + 3] = 3; // Change the last byte of the Ethernet frame's IPv4 source address.
+  const extraFrames = [extraIcmp, ipv4DnsFrame()];
+  const length = extraFrames.reduce(
+    (size, frame) => size + 16 + frame.length,
+    sample.length,
+  );
+  const capture = new Uint8Array(length);
+  capture.set(sample);
+  const view = new DataView(capture.buffer);
+  let offset = sample.length;
+  extraFrames.forEach((frame, index) => {
+    view.setUint32(offset, firstSecond + index + 2, true);
+    view.setUint32(offset + 8, frame.length, true);
+    view.setUint32(offset + 12, frame.length, true);
+    capture.set(frame, offset + 16);
+    offset += 16 + frame.length;
+  });
+  return capture;
 }
 
 export function packetNgFixture(little = false) {

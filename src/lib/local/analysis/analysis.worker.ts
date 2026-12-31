@@ -1,5 +1,6 @@
 import type { LocalOutput } from "@/components/local-workspace";
 import type { AnalysisJob } from "./jobs";
+import type { CaptureOutput } from "./capture";
 
 function utf8Text(file: ArrayBuffer | undefined, text: string, label: string) {
   if (!file) return text;
@@ -10,15 +11,15 @@ function utf8Text(file: ArrayBuffer | undefined, text: string, label: string) {
   }
 }
 
-async function analyze(job: AnalysisJob): Promise<LocalOutput> {
+async function analyze(job: AnalysisJob): Promise<LocalOutput | CaptureOutput> {
   switch (job.kind) {
     case "capture": {
       const { inspectCapture } = await import("./capture");
       if ("sample" in job) {
         const { sampleCapture } = await import("./samples");
-        return inspectCapture(sampleCapture(), true);
+        return inspectCapture(sampleCapture(), true, job.filters);
       }
-      return inspectCapture(new Uint8Array(job.file));
+      return inspectCapture(new Uint8Array(job.file), false, job.filters);
     }
     case "frame": {
       const [{ inspectFrame }, { loadBytes }] = await Promise.all([

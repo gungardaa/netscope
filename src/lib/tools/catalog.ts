@@ -32,22 +32,32 @@ export function searchCatalog(
   query: string,
   category: Category | null = null,
 ) {
-  const term = query.trim().toLowerCase();
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const phrase = words.join(" ");
   return items
     .filter((item) => !category || item.category === category)
     .map((item) => {
       const name = item.title.toLowerCase();
-      const rank = name === term ? 0 : name.startsWith(term) ? 1 : 2;
       const fields = [
         name,
         item.category,
         toolCategories[item.category],
         ...item.aliases,
-      ];
+      ].map((field) => field.toLowerCase());
+      const rank =
+        name === phrase
+          ? 0
+          : name.startsWith(phrase)
+            ? 1
+            : words.every((word) => name.includes(word))
+              ? 2
+              : 3;
       return {
         item,
         rank,
-        matches: fields.some((field) => field.toLowerCase().includes(term)),
+        matches: words.every((word) =>
+          fields.some((field) => field.includes(word)),
+        ),
       };
     })
     .filter((match) => match.matches)

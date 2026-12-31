@@ -13,6 +13,7 @@ export function ToolForm({
   onCancel,
   onReset,
   submitLabel = "Run",
+  resetLabel = "Reset",
 }: {
   children: ReactNode;
   onSubmit: FormEventHandler<HTMLFormElement>;
@@ -22,6 +23,7 @@ export function ToolForm({
   onCancel?: () => void;
   onReset?: () => void;
   submitLabel?: string;
+  resetLabel?: string;
 }) {
   return (
     <form
@@ -50,7 +52,7 @@ export function ToolForm({
         )}
         {!busy && onReset && (
           <button type="reset" className="action">
-            Reset
+            {resetLabel}
           </button>
         )}
       </div>
@@ -148,17 +150,19 @@ export function ResultPanel({
       {ok && children}
       <p className="method">
         {[
-          methods[result.method],
-          result.freshness,
+          result.freshness
+            ? `${methods[result.method]} (${result.freshness})`
+            : methods[result.method],
           result.observedAt,
-          ...(result.sources ?? []).map((source) =>
-            [source.name, source.status, source.observedAt]
+          ...(result.sources ?? []).map((source) => {
+            const detail = [source.status, source.observedAt]
               .filter(Boolean)
-              .join(" · "),
-          ),
+              .join(", ");
+            return detail ? `${source.name} (${detail})` : source.name;
+          }),
         ]
           .filter(Boolean)
-          .join(" · ")}
+          .join(", ")}
       </p>
       {result.warnings?.map((warning, i) => (
         <p key={i}>{warning}</p>

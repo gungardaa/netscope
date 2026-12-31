@@ -35,10 +35,10 @@ export function DnsDetails({
           return (
             <section key={id} aria-labelledby={id}>
               <h3 id={id}>
-                {query.type} · {source.name}
+                {query.type} via {source.name}
               </h3>
               <p className="method">
-                {query.name}. · <time dateTime={observedAt}>{observedAt}</time>
+                {query.name} at <time dateTime={observedAt}>{observedAt}</time>
               </p>
               {state === "failed" ? (
                 <p className="local-error">
@@ -118,7 +118,7 @@ export function RegistrationDetails({
   const { kind, query, record } = data;
   return (
     <>
-      <p>Query · {query}</p>
+      <p>RDAP lookup for {query}</p>
       {record ? (
         <>
           <ResultFacts
@@ -157,7 +157,7 @@ export function RegistrationDetails({
         ?.filter((source) => source.url)
         .map((source) => (
           <a className="text-link" key={source.name} href={source.url}>
-            {source.name} · source and terms
+            Source and terms for {source.name}
           </a>
         ))}
     </>

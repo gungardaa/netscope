@@ -244,7 +244,7 @@ async function packageAdvisories(
       advisory.summary ? clean(advisory.summary, 350) : "Summary unavailable",
       [...affected, ...versions.slice(0, 3).map((value) => clean(value, 80))]
         .slice(0, 6)
-        .join(" · ") || "Unavailable",
+        .join(", ") || "Unavailable",
       [...new Set(fixes)].slice(0, 5).join(", ") || "Unavailable",
     ];
   });
@@ -365,12 +365,7 @@ async function lookupCve(id: string, signal: AbortSignal) {
         [
           "CVSS base score",
           cvss
-            ? cvss.cvssData.baseScore +
-              " / 10 · CVSS " +
-              cvss.cvssData.version +
-              (cvss.cvssData.baseSeverity
-                ? " · " + cvss.cvssData.baseSeverity
-                : "")
+            ? `${cvss.cvssData.baseScore} / 10 (CVSS ${cvss.cvssData.version}${cvss.cvssData.baseSeverity ? ", " + cvss.cvssData.baseSeverity : ""})`
             : "Unavailable",
         ],
         ["CVSS source", cvss?.source ?? "Unavailable"],
@@ -463,12 +458,12 @@ async function priority(id: string, signal: AbortSignal) {
     "KEV reflects CISA catalog inclusion. EPSS estimates 30-day exploitation probability and reports a relative percentile. CVSS severity measures a separate property.",
   ];
   if (catalog.status === "rejected" && catalog.reason instanceof LookupError)
-    warnings.push("CISA · " + catalog.reason.issue.message);
+    warnings.push("CISA KEV. " + catalog.reason.issue.message);
   if (
     probability.status === "rejected" &&
     probability.reason instanceof LookupError
   )
-    warnings.push("FIRST · " + probability.reason.issue.message);
+    warnings.push("FIRST EPSS. " + probability.reason.issue.message);
   return completed(
     {
       facts: [

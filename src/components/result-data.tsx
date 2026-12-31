@@ -8,7 +8,7 @@ export function ResultFindings({ items }: { items: readonly Finding[] }) {
         <li key={rule + index}>
           <h3>{rule}</h3>
           <p>
-            <strong>{status}</strong> · {evidence}
+            <strong>{status}.</strong> {evidence}
           </p>
           <p>{action}</p>
           <p className="field-hint">{limit}</p>
@@ -68,4 +68,30 @@ export function ResultTable({
       </table>
     </div>
   );
+}
+
+export type TitledResultTable = {
+  title: string;
+  headers: string[];
+  rows: string[][];
+};
+
+export function ResultTables({
+  tables,
+}: {
+  tables: readonly TitledResultTable[];
+}) {
+  return tables.map(({ title, headers, rows }) => (
+    <section
+      className={
+        headers.length === 2
+          ? "diagnostic-detail compact-table"
+          : "diagnostic-detail"
+      }
+      key={title}
+    >
+      <h3>{title}</h3>
+      <ResultTable label={title} headers={headers} rows={rows} />
+    </section>
+  ));
 }

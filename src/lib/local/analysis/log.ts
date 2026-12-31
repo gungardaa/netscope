@@ -106,7 +106,7 @@ function parseLine(text: string, line: number): Event {
       format: "Access",
       time: accessTime(request[1]),
       level: status >= 500 ? "Error" : status >= 400 ? "Warning" : "Info",
-      message: request[2] + " " + redactText(request[3]) + " · HTTP " + status,
+      message: `${request[2]} ${redactText(request[3])} (HTTP ${status})`,
     };
   }
 
@@ -166,7 +166,7 @@ export function inspectLog(
     if (needle && !event.message.toLowerCase().includes(needle)) continue;
     matched++;
     const message = event.message.slice(0, 360);
-    const key = event.level + " · " + message;
+    const key = `[${event.level}] ${message}`;
     const prior = repeated.get(key);
     if (prior) prior.count++;
     else repeated.set(key, { count: 1, first: event.line });

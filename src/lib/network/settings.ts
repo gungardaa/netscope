@@ -8,6 +8,6 @@ export const securityProviderToolsEnabled =
     process.env.NETSCOPE_ENABLE_SECURITY_PROVIDER_TOOLS === "1");
 export const observationPoint = runningOnVercel
   ? process.env.VERCEL_REGION
-    ? "NetScope server · Vercel " + process.env.VERCEL_REGION
-    : "NetScope server · Vercel"
-  : "NetScope server · local runtime";
+    ? `NetScope server on Vercel (${process.env.VERCEL_REGION})`
+    : "NetScope server on Vercel"
+  : "NetScope server (local runtime)";
