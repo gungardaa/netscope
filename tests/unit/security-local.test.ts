@@ -92,8 +92,8 @@ describe("local defensive checks", () => {
       "compose",
     );
     expect(compose.map(({ evidence }) => evidence)).toEqual([
-      "Document 1, line 3 · privileged is true.",
-      "Document 1, line 6 · network_mode is set to host.",
+      "In document 1, line 3, privileged is true.",
+      "In document 1, line 6, network_mode is set to host.",
     ]);
     expect(JSON.stringify(compose)).not.toContain("private-document");
     expect(

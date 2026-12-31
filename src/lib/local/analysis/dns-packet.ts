@@ -92,11 +92,7 @@ export function decodeDns(bytes: Uint8Array) {
     if (index < 12)
       rows.push([
         "Question " + (index + 1),
-        question.value +
-          " · " +
-          (types[type] ?? "Type " + type) +
-          " · class " +
-          view.getUint16(cursor + 2),
+        `${question.value} ${types[type] ?? "Type " + type} (class ${view.getUint16(cursor + 2)})`,
       ]);
     cursor += 4;
   }
@@ -121,18 +117,12 @@ export function decodeDns(bytes: Uint8Array) {
         if (target.next !== cursor) throw fail();
         detail =
           type === 15
-            ? view.getUint16(data) + " · " + target.value
+            ? `${target.value} (priority ${view.getUint16(data)})`
             : target.value;
       }
       rows.push([
         "Answer " + (index + 1),
-        owner.value +
-          " · " +
-          (types[type] ?? "Type " + type) +
-          " · TTL " +
-          ttl +
-          " s · " +
-          detail,
+        `${owner.value} ${types[type] ?? "Type " + type} ${detail} (TTL ${ttl} s)`,
       ]);
     }
   }

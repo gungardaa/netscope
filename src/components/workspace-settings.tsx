@@ -121,7 +121,7 @@ export function WorkspaceSettings() {
                     <ul>
                       {check.observations.map(({ label, value }) => (
                         <li key={label}>
-                          {label} · {value}
+                          {label} ({value})
                         </li>
                       ))}
                     </ul>

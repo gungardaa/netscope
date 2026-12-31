@@ -131,14 +131,14 @@ export function decodeJwt(token: string) {
 }
 
 const uuidVersions: Record<string, string> = {
-  "1": "1 · time-based",
-  "2": "2 · DCE Security",
-  "3": "3 · name-based (MD5)",
-  "4": "4 · random",
-  "5": "5 · name-based (SHA-1)",
-  "6": "6 · reordered time",
-  "7": "7 · Unix time",
-  "8": "8 · custom",
+  "1": "1 (time-based)",
+  "2": "2 (DCE Security)",
+  "3": "3 (name-based, MD5)",
+  "4": "4 (random)",
+  "5": "5 (name-based, SHA-1)",
+  "6": "6 (reordered time)",
+  "7": "7 (Unix time)",
+  "8": "8 (custom)",
 };
 export function inspectUuid(input: string) {
   const uuid = input.trim().toLowerCase();

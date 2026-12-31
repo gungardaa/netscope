@@ -168,7 +168,7 @@ export function testRegex(
         (value, index) =>
           index +
           1 +
-          " · " +
+          " = " +
           (value === undefined ? "Unmatched" : clip(value, 80)),
       );
     if (match.length > 9) groups.push("Additional groups withheld");
@@ -178,7 +178,7 @@ export function testRegex(
         ...names.map(
           ([name, value]) =>
             name +
-            " · " +
+            " = " +
             (value === undefined ? "Unmatched" : clip(value, 80)),
         ),
       );
@@ -266,11 +266,7 @@ export function runPipeline(text: string, steps: PipelineStep[]): LocalOutput {
       value = transform(value, step);
     } catch (error) {
       throw new Error(
-        "Step " +
-          (index + 1) +
-          " · " +
-          label +
-          ". " +
+        `Step ${index + 1} (${label}). ` +
           (error instanceof Error ? error.message : "The transform failed."),
       );
     }

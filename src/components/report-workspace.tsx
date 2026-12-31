@@ -152,10 +152,12 @@ export default function ReportWorkspace() {
                 ))}
               </dl>
               <p>
-                <strong>Limitation</strong> · {check.limitation}
+                <strong className="block">Limitation</strong>
+                {check.limitation}
               </p>
               <p>
-                <strong>Next step</strong> · {check.nextStep}
+                <strong className="block">Next step</strong>
+                {check.nextStep}
               </p>
             </section>
           ))}

@@ -49,7 +49,7 @@ describe("local utilities", () => {
   it("inspects UUID variant and version", () => {
     expect(inspectUuid("550E8400-E29B-41D4-A716-446655440000")).toMatchObject({
       variant: "RFC 9562",
-      version: "4 · random",
+      version: "4 (random)",
     });
     expect(inspectUuid("ffffffff-ffff-ffff-ffff-ffffffffffff").variant).toBe(
       "Max UUID",

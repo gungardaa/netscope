@@ -241,7 +241,7 @@ describe("security provider boundaries and evidence", () => {
         expect.objectContaining({
           rule: "Parent DS record",
           status: "Missing",
-          evidence: expect.stringContaining("AD set"),
+          evidence: expect.stringContaining("Resolver AD flag is set."),
         }),
       ]),
     );
@@ -287,7 +287,7 @@ describe("security provider boundaries and evidence", () => {
     expect(await response.json()).toMatchObject({
       data: {
         facts: expect.arrayContaining([
-          ["CVSS base score", "6.5 / 10 · CVSS 3.1 · MEDIUM"],
+          ["CVSS base score", "6.5 / 10 (CVSS 3.1, MEDIUM)"],
         ]),
         links: [{ url: "https://nvd.nist.gov/vuln/detail/" + cve }],
       },

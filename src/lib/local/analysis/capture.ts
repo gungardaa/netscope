@@ -1,5 +1,6 @@
 import type { LocalOutput } from "@/components/local-workspace";
 import { byteLabel, offsetLabel } from "./bytes";
+import type { CaptureFilters } from "./jobs";
 import { observePacket, supportedLinks } from "./packet";
 
 type CaptureRecord = {
@@ -207,7 +208,20 @@ function endpoint(address: string, port: number | undefined) {
   return (address.includes(":") ? "[" + address + "]" : address) + ":" + port;
 }
 
-export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
+export type CaptureOutput = LocalOutput & {
+  capture: {
+    packets: number;
+    timeRange?: { first: number; durationSeconds: number };
+    protocols: string[];
+    conversations: string[];
+  };
+};
+
+export function inspectCapture(
+  bytes: Uint8Array,
+  sample = false,
+  filters?: CaptureFilters,
+): CaptureOutput {
   if (bytes.length < 4)
     throw new Error("Choose a nonempty PCAP or PCAPNG capture.");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -227,6 +241,7 @@ export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
   const times: number[] = [];
   let first = Infinity;
   let last = -Infinity;
+  let scanned = 0;
   let packets = 0;
   let captured = 0;
   let original = 0;
@@ -246,8 +261,32 @@ export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
     link,
     timestamp: at,
   }) => {
-    if (++packets > maximumRecords)
+    if (++scanned > maximumRecords)
       throw new Error("Use a capture with at most 100,000 packet records.");
+    if (filters?.time) {
+      if (at === undefined) return;
+      const { captureStart, from, to } = filters.time;
+      const seconds = (at - captureStart) / 1000;
+      if (
+        (from !== undefined && seconds < from) ||
+        (to !== undefined && seconds > to)
+      )
+        return;
+    }
+    const observed = observePacket(packet, link);
+    if (filters?.protocol && observed.protocol !== filters.protocol) return;
+
+    let conversation: string | undefined;
+    if (observed.source && observed.destination) {
+      const pair = [
+        endpoint(observed.source, observed.sourcePort),
+        endpoint(observed.destination, observed.destinationPort),
+      ].sort();
+      conversation = `${pair.join(" ↔ ")} (${observed.protocol})`;
+    }
+    if (filters?.conversation && conversation !== filters.conversation) return;
+
+    packets++;
     captured += packet.length;
     original += length;
     if (packet.length < length) sliced++;
@@ -259,20 +298,13 @@ export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
     add(
       links,
       String(link) +
-        (supportedLinks.has(link) ? " · supported" : " · unsupported"),
+        (supportedLinks.has(link) ? " (supported)" : " (unsupported)"),
     );
-    const observed = observePacket(packet, link);
     add(coverage, observed.coverage);
     add(protocols, observed.protocol);
     if (observed.source) add(endpoints, observed.source);
     if (observed.destination) add(endpoints, observed.destination);
-    if (observed.source && observed.destination) {
-      const pair = [
-        endpoint(observed.source, observed.sourcePort),
-        endpoint(observed.destination, observed.destinationPort),
-      ].sort();
-      add(conversations, pair.join(" ↔ ") + " · " + observed.protocol);
-    }
+    if (conversation) add(conversations, conversation);
   };
 
   let otherBlocks = 0;
@@ -290,8 +322,18 @@ export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
     timestamp(value) === undefined
       ? "Unavailable"
       : new Date(value).toISOString();
+  const protocolRows = counts(protocols, 20);
+  const conversationRows = counts(conversations, 15);
 
   return {
+    capture: {
+      packets,
+      timeRange: times.length
+        ? { first, durationSeconds: (last - first) / 1000 }
+        : undefined,
+      protocols: protocolRows.map(([name]) => name),
+      conversations: conversationRows.map(([name]) => name),
+    },
     facts: [
       ["Format", ng ? "PCAPNG" : "PCAP 2.4"],
       ["Packets", packets.toLocaleString("en-US")],
@@ -316,7 +358,7 @@ export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
       {
         title: "Protocol distribution",
         headers: ["Protocol", "Packets"],
-        rows: counts(protocols, 20),
+        rows: protocolRows,
       },
       {
         title: "Top endpoints",
@@ -326,7 +368,7 @@ export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
       {
         title: "Top conversations",
         headers: ["Endpoint pair and protocol", "Packets"],
-        rows: counts(conversations, 15),
+        rows: conversationRows,
       },
       {
         title: "Packet timeline",
@@ -363,7 +405,7 @@ export function inspectCapture(bytes: Uint8Array, sample = false): LocalOutput {
         : []),
       ...(capped
         ? [
-            "Grouping tables retain the first 20,000 distinct values per group. Packet totals include every record.",
+            "Grouping tables retain the first 20,000 distinct values per group. Packet totals include every record in this view.",
           ]
         : []),
     ],

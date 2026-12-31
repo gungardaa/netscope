@@ -72,10 +72,10 @@ export function reviewConfig(input: string, kind: ConfigKind): Finding[] {
         rule,
         status: "Warning",
         evidence:
-          "Document " +
+          "In document " +
           (index + 1) +
           (line ? ", line " + line : "") +
-          " · " +
+          ", " +
           value,
         action,
         limit,

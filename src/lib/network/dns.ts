@@ -201,11 +201,7 @@ export async function lookupDns(
       failures.length > 1
         ? failures.map(
             ({ query, error }) =>
-              resolvers[query.resolver].name +
-              " · " +
-              query.type +
-              " · " +
-              error.message,
+              `${resolvers[query.resolver].name} (${query.type}). ${error.message}`,
           )
         : undefined;
     return {

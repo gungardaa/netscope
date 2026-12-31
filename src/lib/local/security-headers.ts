@@ -272,7 +272,7 @@ export function inspectCookies(input: string): Finding[] {
         path === "/" ? "Root path" : path ? "Explicit path" : "Default path",
         ...(prefixMismatch ? ["Cookie prefix requirements are unmet"] : []),
         ...(invalid ? ["Malformed or repeated data needs review"] : []),
-      ].join(" · "),
+      ].join(", "),
       action:
         "For sensitive cookies, review Secure, HttpOnly, an explicit SameSite mode, and intended host and path scope.",
       limit:

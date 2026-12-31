@@ -53,11 +53,12 @@ export async function readCertificate(
         let description: string;
         if (extension instanceof BasicConstraintsExtension) {
           description =
-            "Basic constraints · CA " +
+            "Basic constraints (CA " +
             (extension.ca ? "yes" : "no") +
             (extension.pathLength === undefined
               ? ""
-              : " · path length " + extension.pathLength);
+              : ", path length " + extension.pathLength) +
+            ")";
         } else if (extension instanceof KeyUsagesExtension) {
           const flags = Object.values(KeyUsageFlags).flatMap((flag) =>
             typeof flag === "number" && (extension.usages & flag) !== 0
@@ -65,20 +66,22 @@ export async function readCertificate(
               : [],
           );
           description =
-            "Key usage · " + (flags.join(", ") || "No recognized flags");
+            "Key usage (" + (flags.join(", ") || "no recognized flags") + ")";
         } else if (extension instanceof ExtendedKeyUsageExtension) {
           description =
-            "Extended key usage · " + extension.usages.slice(0, 16).join(", ");
+            "Extended key usage (" +
+            extension.usages.slice(0, 16).join(", ") +
+            ")";
         } else if (extension instanceof SubjectAlternativeNameExtension) {
           description =
-            "Subject alternative name · " +
+            "Subject alternative name (" +
             extension.names.items.length +
-            " entries";
+            " entries)";
           for (const name of extension.names.items.slice(0, 64 - names.length))
             names.push([name.type, name.value.slice(0, 512)]);
         } else {
           description =
-            "Encoded data · " + extension.value.byteLength + " bytes";
+            "Encoded data (" + extension.value.byteLength + " bytes)";
         }
         extensions.push([
           extension.type,

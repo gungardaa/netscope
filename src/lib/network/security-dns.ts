@@ -201,12 +201,13 @@ export async function reviewDnsSecurity(
     const count = matching.length;
     const dnssecFlag =
       input.mode === "dns"
-        ? " · Resolver AD " +
+        ? " Resolver AD flag is " +
           (observation.flags.authenticated === undefined
             ? "unspecified"
             : observation.flags.authenticated
               ? "set"
-              : "clear")
+              : "clear") +
+          "."
         : "";
     findings.push({
       rule,
@@ -225,16 +226,7 @@ export async function reviewDnsSecurity(
           : count
             ? "Observed"
             : "Missing",
-      evidence:
-        observation.query.name +
-        " · " +
-        observation.responseCode +
-        " · " +
-        count +
-        " matching " +
-        observation.query.type +
-        " record(s)" +
-        dnssecFlag,
+      evidence: `${observation.query.name} returned ${observation.responseCode} with ${count} matching ${observation.query.type} ${count === 1 ? "record" : "records"}.${dnssecFlag}`,
     });
     for (const record of matching.slice(0, 12))
       rows.push([

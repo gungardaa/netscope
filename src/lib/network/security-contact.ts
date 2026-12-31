@@ -69,14 +69,14 @@ export function parseSecurityContact(
     "The document is an observation from the approved HTTPS endpoint. Signature validity and linked documents are outside this check.";
   return {
     facts: [
-      ["Contacts", contactUris.slice(0, 8).join(" · ") || "Unavailable"],
+      ["Contacts", contactUris.slice(0, 8).join(", ") || "Unavailable"],
       [
         "Expires in UTC",
         Number.isFinite(expires)
           ? new Date(expires).toISOString()
           : "Unavailable",
       ],
-      ["Disclosure policy", policies.slice(0, 4).join(" · ") || "Unavailable"],
+      ["Disclosure policy", policies.slice(0, 4).join(", ") || "Unavailable"],
     ],
     findings: [
       {
